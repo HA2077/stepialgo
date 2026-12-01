@@ -21,10 +21,18 @@ BUBBLE, BUBBLE_PATH = load_module(
 INSERTION, INSERTION_PATH = load_module(
     'insertion_sort', 'public/python/sorting/insertion_sort.py'
 )
+SELECTION, SELECTION_PATH = load_module(
+    'selection_sort', 'public/python/sorting/selection_sort.py'
+)
+MERGE, MERGE_PATH = load_module(
+    'merge_sort', 'public/python/sorting/merge_sort.py'
+)
 
 MODULES = [
     pytest.param(BUBBLE, id='bubble'),
     pytest.param(INSERTION, id='insertion'),
+    pytest.param(SELECTION, id='selection'),
+    pytest.param(MERGE, id='merge'),
 ]
 
 CASES = [
@@ -56,6 +64,23 @@ TOKENS = {
         'sorted': '"sorted":',
         'done': '"Done"',
     },
+    'selection_sort.py': {
+        'initial': 'Initial array',
+        'compare': 'if data[j] < data[min_index]:',
+        'active': '"active":',
+        'swap': 'data[i], data[min_index] =',
+        'sorted': '"sorted":',
+        'done': '"Done"',
+    },
+    'merge_sort.py': {
+        'initial': 'Initial array',
+        'split': 'Split ',
+        'copy': 'aux[index] = data[index]',
+        'compare': 'if aux[i] <= aux[j]:',
+        'write': 'data[k] = aux[chosen]',
+        'sorted': '"sorted":',
+        'done': '"Done"',
+    },
 }
 
 
@@ -64,6 +89,17 @@ def step_kind(step, index, total):
         return 'initial'
     if index == total - 1:
         return 'done'
+    note = step['note']
+    if note.startswith('Split'):
+        return 'split'
+    if note.startswith('Copy'):
+        return 'copy'
+    if note.startswith('Write'):
+        return 'write'
+    if note.startswith('Shift'):
+        return 'shift'
+    if note.startswith('Place'):
+        return 'place'
     if 'sorted' in step['highlights']:
         return 'sorted'
     if 'compare' in step['highlights']:
@@ -71,12 +107,8 @@ def step_kind(step, index, total):
     if 'active' in step['highlights']:
         return 'active'
     if 'swap' in step['highlights']:
-        if step['note'].startswith('Shift'):
-            return 'shift'
-        if step['note'].startswith('Place'):
-            return 'place'
         return 'swap'
-    raise AssertionError(f'Unclassified step: {step["note"]}')
+    raise AssertionError(f'Unclassified step: {note}')
 
 
 @pytest.mark.parametrize('module', MODULES)
@@ -99,6 +131,7 @@ def test_step_schema_counters_and_snapshots(module, arr):
     steps = module.run(arr)
     previous_counters = None
     previous_array = None
+    previous_aux = None
 
     for step in steps:
         assert set(step) == {
@@ -109,9 +142,15 @@ def test_step_schema_counters_and_snapshots(module, arr):
             'pseudoLine',
             'toneValue',
         }
-        assert set(step['state']) == {'array'}
+        expected_keys = {'array', 'auxiliary'} if module is MERGE else {'array'}
+        assert set(step['state']) == expected_keys
         values = step['state']['array']
         assert isinstance(values, list)
+        if module is MERGE:
+            aux = step['state']['auxiliary']
+            assert isinstance(aux, list) and len(aux) == len(values)
+            assert all(value is None or isinstance(value, int) for value in aux)
+            assert aux is not previous_aux
         assert set(step['counters']) == {
             'comparisons',
             'writes',
@@ -149,6 +188,7 @@ def test_step_schema_counters_and_snapshots(module, arr):
 
         previous_counters = step['counters']
         previous_array = values
+        previous_aux = step['state'].get('auxiliary')
 
 
 @pytest.mark.parametrize(
@@ -156,6 +196,8 @@ def test_step_schema_counters_and_snapshots(module, arr):
     [
         pytest.param(BUBBLE, BUBBLE_PATH, id='bubble'),
         pytest.param(INSERTION, INSERTION_PATH, id='insertion'),
+        pytest.param(SELECTION, SELECTION_PATH, id='selection'),
+        pytest.param(MERGE, MERGE_PATH, id='merge'),
     ],
 )
 def test_pseudo_lines_point_to_expected_source(module, path):
@@ -208,3 +250,60 @@ def test_write_counts_follow_assignment_semantics():
         step for step in INSERTION.run([2, 1]) if step['note'].startswith('Shift')
     )
     assert insertion_shift['counters']['writes'] == 1
+
+
+def test_selection_emits_one_swap_step_per_pass():
+    steps = SELECTION.run([3, 1, 2])
+    swap_steps = [
+        step
+        for step in steps
+        if 'swap' in step['highlights'] and not step['note'].startswith('Lock')
+    ]
+    assert len(swap_steps) == 2
+    final_writes = steps[-1]['counters']['writes']
+    assert final_writes == 4
+
+
+def test_selection_marks_running_minimum():
+    steps = SELECTION.run([3, 1, 2])
+    active_steps = [step for step in steps if 'active' in step['highlights']]
+    assert active_steps
+    assert all(len(step['highlights']['active']) == 1 for step in active_steps)
+
+
+def test_merge_auxiliary_fills_and_drains():
+    steps = MERGE.run([3, 1, 2])
+    copy_step = next(step for step in steps if step['note'].startswith('Copy'))
+    written = next(step for step in steps if step['note'].startswith('Write'))
+
+    initial_empty = sum(
+        value is None for value in steps[0]['state']['auxiliary']
+    )
+    copied_empty = sum(
+        value is None for value in copy_step['state']['auxiliary']
+    )
+    written_empty = sum(
+        value is None for value in written['state']['auxiliary']
+    )
+
+    assert initial_empty == 3
+    assert copied_empty < initial_empty
+    assert written_empty == copied_empty + 1
+
+
+def test_complexity_of_selection_and_merge():
+    size = 24
+    for arr in (
+        list(range(1, size + 1)),
+        list(range(size, 0, -1)),
+    ):
+        steps = SELECTION.run(arr)
+        assert len(steps) >= size * size // 2
+
+    for arr in (
+        list(range(1, size + 1)),
+        list(range(size, 0, -1)),
+        [1, 1] * (size // 2),
+    ):
+        steps = MERGE.run(arr)
+        assert len(steps) <= 20 * size
