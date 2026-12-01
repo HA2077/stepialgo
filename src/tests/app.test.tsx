@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Step } from '../core/types'
+
+const { runPythonAlgorithm } = vi.hoisted(() => ({
+  runPythonAlgorithm: vi.fn(),
+}))
+
+vi.mock('../core/pyRunner', () => ({
+  runPythonAlgorithm,
+  usePyodideStatus: () => 'ready',
+}))
+
+import App from '../App'
+
+function makeSteps(notes: string[]): Step<unknown>[] {
+  return notes.map((note, index) => ({
+    state: index,
+    highlights: {},
+    counters: { comparisons: index, writes: 0, visited: 0 },
+    note,
+  }))
+}
+
+describe('App shell', () => {
+  beforeEach(() => {
+    runPythonAlgorithm.mockReset()
+    runPythonAlgorithm.mockResolvedValue({ steps: [], sourceCode: '' })
+    document.documentElement.classList.add('dark')
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows a spinner while Python runs, then renders the trace', async () => {
+    let resolveRun: (value: {
+      steps: Step<unknown>[]
+      sourceCode: string
+    }) => void = () => {}
+
+    runPythonAlgorithm.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRun = resolve
+      }),
+    )
+
+    render(<App />)
+
+    expect(runPythonAlgorithm).toHaveBeenCalledWith(
+      'python/sorting/bubble_sort.py',
+      expect.any(Array),
+    )
+    expect(screen.getByText('Running Python')).toBeTruthy()
+
+    await act(async () => {
+      resolveRun({ steps: makeSteps(['starting', 'done']), sourceCode: '' })
+    })
+
+    expect(screen.getByText('starting')).toBeTruthy()
+    expect(
+      screen.getByRole('slider', { name: 'Timeline' }).getAttribute('max'),
+    ).toBe('1')
+  })
+
+  it('reruns Python when the algorithm changes and resets playback', async () => {
+    runPythonAlgorithm
+      .mockResolvedValueOnce({
+        steps: makeSteps(['first']),
+        sourceCode: '',
+      })
+      .mockResolvedValueOnce({
+        steps: makeSteps(['second']),
+        sourceCode: '',
+      })
+
+    render(<App />)
+    await waitFor(() => expect(screen.getByText('first')).toBeTruthy())
+
+    fireEvent.click(screen.getByRole('button', { name: /Insertion Sort/ }))
+
+    expect(runPythonAlgorithm).toHaveBeenLastCalledWith(
+      'python/sorting/insertion_sort.py',
+      expect.any(Array),
+    )
+    await waitFor(() => expect(screen.getByText('second')).toBeTruthy())
+  })
+
+  it('toggles the dark class and favicon with the theme', async () => {
+    const icon = document.createElement('link')
+    icon.rel = 'icon'
+    document.head.append(icon)
+
+    render(<App />)
+
+    await waitFor(() =>
+      expect(icon.getAttribute('href')).toMatch(/logo-dark\.svg$/),
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch to light theme' }),
+    )
+
+    await waitFor(() =>
+      expect(document.documentElement.classList.contains('dark')).toBe(false),
+    )
+    expect(icon.getAttribute('href')).toMatch(/logo-light\.svg$/)
+
+    icon.remove()
+  })
+})

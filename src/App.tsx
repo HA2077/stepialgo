@@ -1,22 +1,327 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AlgorithmPicker } from './components/AlgorithmPicker'
+import { Navbar } from './components/Navbar'
+import type { AppView } from './components/Navbar'
+import { PlaybackBar } from './components/PlaybackBar'
+import { runPythonAlgorithm } from './core/pyRunner'
+import { playStepTone } from './core/sound'
+import type { AlgorithmCategory, Step } from './core/types'
+import { useStepPlayer } from './core/useStepPlayer'
+import { getAlgorithmById, getAlgorithmsByCategory } from './data/registry'
+
+const DEFAULT_SIZE = 12
+
+type Theme = 'light' | 'dark'
+
+let themeFadeTimer: number | undefined
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [theme, setTheme] = useState<Theme>('dark')
+  const [view, setView] = useState<AppView>('visualizer')
+  const [category, setCategory] = useState<AlgorithmCategory>('sorting')
+  const [algorithmId, setAlgorithmId] = useState('bubble-sort')
+  const [steps, setSteps] = useState<Step<unknown>[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const algorithm = getAlgorithmById(algorithmId)
+
+  useEffect(() => {
+    const dark = theme === 'dark'
+    document.documentElement.classList.toggle('dark', dark)
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    icon?.setAttribute(
+      'href',
+      `${import.meta.env.BASE_URL}logo-${dark ? 'dark' : 'light'}.svg`,
+    )
+  }, [theme])
+
+  useEffect(() => {
+    if (!algorithm) return
+
+    let cancelled = false
+    // oxlint-disable-next-line react/set-state-in-effect -- the run starts from the Pyodide worker, not an event
+    setLoading(true)
+    setError(null)
+    setSteps([])
+
+    runPythonAlgorithm(
+      algorithm.pyPath,
+      algorithm.generateInput('random', DEFAULT_SIZE),
+    )
+      .then((result) => {
+        if (!cancelled) setSteps(result.steps)
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setError(reason instanceof Error ? reason.message : String(reason))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [algorithm])
+
+  const player = useStepPlayer(steps, (step) => playStepTone(step.toneValue))
+  const currentStep = steps[player.currentIndex]
+  const statusDot = loading
+    ? 'bg-amber-500 dark:bg-amber-400'
+    : error
+      ? 'bg-rose-600 dark:bg-rose-400'
+      : 'bg-emerald-600 dark:bg-emerald-400'
+  const statusLabel = loading
+    ? 'running python'
+    : error
+      ? 'trace error'
+      : `${pad(steps.length)} steps`
+
+  function changeCategory(nextCategory: AlgorithmCategory) {
+    setCategory(nextCategory)
+    const nextAlgorithms = getAlgorithmsByCategory(nextCategory)
+    if (nextAlgorithms.some((entry) => entry.id === algorithmId)) return
+    setAlgorithmId(nextAlgorithms[0]?.id ?? '')
+  }
+
+  function changeView(nextView: AppView) {
+    setView(nextView)
+    if (nextView === 'race') player.pause()
+  }
+
+  function toggleTheme() {
+    const root = document.documentElement
+    const next = theme === 'dark' ? 'light' : 'dark'
+    root.classList.add('theme-fade')
+    void root.offsetWidth
+    root.classList.toggle('dark', next === 'dark')
+    setTheme(next)
+    window.clearTimeout(themeFadeTimer)
+    themeFadeTimer = window.setTimeout(() => {
+      root.classList.remove('theme-fade')
+    }, 220)
+  }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-50">
-      <h1 className="text-4xl font-semibold">SteπAlgo</h1>
-      <p className="text-slate-600 dark:text-slate-400">
-        Vite + React + TypeScript + Tailwind CSS
-      </p>
-      <button
-        type="button"
-        className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-50 dark:text-slate-900 dark:hover:bg-slate-300"
-        onClick={() => setCount((count) => count + 1)}
+    <div className="flex min-h-screen flex-col bg-stone-100 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+      <Navbar
+        view={view}
+        onViewChange={changeView}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+
+      <main
+        id="workspace"
+        className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8"
       >
-        Count is {count}
-      </button>
-    </main>
+        {view === 'visualizer' ? (
+          <div className="grid gap-4 motion-safe:animate-page-in md:grid-cols-[248px_minmax(0,1fr)]">
+            <AlgorithmPicker
+              category={category}
+              algorithmId={algorithmId}
+              onCategoryChange={changeCategory}
+              onAlgorithmChange={setAlgorithmId}
+            />
+
+            <section
+              aria-label="Visualizer workspace"
+              className="flex min-h-[560px] flex-col overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900 md:min-h-[calc(100vh-7rem)]"
+            >
+              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-5 py-4 dark:border-stone-800">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                    {category} / trace
+                  </p>
+                  <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-stone-900 dark:text-stone-50">
+                    {algorithm ? algorithm.name : 'No algorithm selected'}
+                  </h1>
+                  {algorithm ? (
+                    <p className="mt-1 font-mono text-[10px] tabular-nums text-stone-500 dark:text-stone-400">
+                      {algorithm.timeComplexity.average} ·{' '}
+                      {algorithm.spaceComplexity}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 rounded-full ${statusDot}`}
+                  />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                    {statusLabel}
+                  </span>
+                </div>
+              </header>
+
+              <div className="trace-grid relative flex flex-1 items-center justify-center p-6 sm:p-10">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l border-t border-stone-300 dark:border-stone-700"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b border-r border-stone-300 dark:border-stone-700"
+                />
+
+                {loading ? (
+                  <div
+                    key={`${algorithmId}-loading`}
+                    role="status"
+                    className="flex flex-col items-center gap-3 motion-safe:animate-trace-in"
+                  >
+                    <div className="flex items-center gap-1.5" aria-hidden="true">
+                      {[0, 1, 2].map((index) => (
+                        <span
+                          key={index}
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-600 motion-safe:animate-pulse dark:bg-emerald-400"
+                          style={{ animationDelay: `${index * 140}ms` }}
+                        />
+                      ))}
+                    </div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                      Running Python
+                    </p>
+                  </div>
+                ) : error ? (
+                  <div
+                    key={`${algorithmId}-error`}
+                    className="w-full max-w-2xl motion-safe:animate-trace-in"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-rose-600 dark:text-rose-400">
+                      Trace error
+                    </p>
+                    <p className="mt-3 text-lg font-medium text-stone-900 dark:text-stone-100">
+                      {algorithm
+                        ? `Could not run ${algorithm.name}.`
+                        : 'Could not run the algorithm.'}
+                    </p>
+                    <p className="mt-3 break-words rounded-md border border-stone-200 bg-stone-50 p-3 font-mono text-[11px] leading-relaxed text-stone-600 dark:border-stone-800 dark:bg-stone-950/60 dark:text-stone-400">
+                      {error}
+                    </p>
+                    <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">
+                      The Python file for this algorithm may not be available
+                      yet.
+                    </p>
+                  </div>
+                ) : currentStep ? (
+                  <div
+                    key={`${algorithmId}-trace`}
+                    className="w-full max-w-2xl motion-safe:animate-trace-in"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-end justify-between border-b border-stone-200 pb-3 dark:border-stone-800">
+                      <div className="flex items-end gap-3">
+                        <span className="font-mono text-5xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">
+                          {pad(player.currentIndex + 1)}
+                        </span>
+                        <span className="pb-1 font-mono text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
+                          / {pad(steps.length)}
+                        </span>
+                      </div>
+                      <span className="pb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                        Step readout
+                      </span>
+                    </div>
+
+                    <p className="mt-4 text-base leading-relaxed text-stone-700 dark:text-stone-300">
+                      {currentStep.note || 'Ready.'}
+                    </p>
+
+                    <dl className="mt-6 grid grid-cols-3 divide-x divide-stone-200 border-y border-stone-200 py-3 dark:divide-stone-800 dark:border-stone-800">
+                      {[
+                        ['Comparisons', currentStep.counters.comparisons],
+                        ['Writes', currentStep.counters.writes],
+                        ['Visited', currentStep.counters.visited],
+                      ].map(([label, value], index) => (
+                        <div
+                          key={label}
+                          className={`px-4 ${index === 0 ? 'pl-0' : ''}`}
+                        >
+                          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-stone-500 dark:text-stone-400">
+                            {label}
+                          </dt>
+                          <dd className="mt-1 font-mono text-lg tabular-nums text-stone-900 dark:text-stone-100">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    {algorithm ? (
+                      <p className="mt-4 truncate font-mono text-[10px] text-stone-500 dark:text-stone-400">
+                        {algorithm.pyPath}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div
+                    key={`${algorithmId}-empty`}
+                    className="flex flex-col items-center gap-2 text-center motion-safe:animate-trace-in"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                      No trace
+                    </p>
+                    <p className="text-sm text-stone-500 dark:text-stone-400">
+                      Select an algorithm to record a trace.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-stone-200 px-4 py-3 dark:border-stone-800">
+                <PlaybackBar
+                  currentIndex={player.currentIndex}
+                  totalSteps={steps.length}
+                  isPlaying={player.isPlaying}
+                  speedMultiplier={player.speedMultiplier}
+                  onPlayPause={player.togglePlay}
+                  onStepBack={player.stepBackward}
+                  onStepForward={player.stepForward}
+                  onReset={player.reset}
+                  onSeek={player.seekTo}
+                  onSpeedChange={player.setSpeed}
+                />
+              </div>
+            </section>
+          </div>
+        ) : (
+          <section
+            aria-label="Race Mode workspace"
+            className="grid gap-4 motion-safe:animate-page-in md:grid-cols-2"
+          >
+            {['Slot A', 'Slot B'].map((label) => (
+              <div
+                key={label}
+                className="flex min-h-[480px] flex-col overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900 lg:min-h-[calc(100vh-7rem)]"
+              >
+                <div className="flex items-baseline justify-between border-b border-stone-200 px-4 py-3 dark:border-stone-800">
+                  <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                    {label}
+                  </h2>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                    Idle
+                  </span>
+                </div>
+                <div className="trace-grid flex flex-1 items-center justify-center p-6">
+                  <p className="max-w-xs text-center text-sm text-stone-500 dark:text-stone-400">
+                    Race Mode is coming in a later milestone. Pick two
+                    algorithms from the same category to compare them side by
+                    side.
+                  </p>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+      </main>
+    </div>
   )
 }
 

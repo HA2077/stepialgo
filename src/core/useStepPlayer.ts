@@ -102,11 +102,20 @@ export function useStepPlayer<State>(
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target
-      if (target instanceof HTMLElement) {
-        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
-      }
+      const isFormField =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      if (isFormField) return
+
+      const isClickTarget =
+        target instanceof HTMLElement &&
+        (target.tagName === 'BUTTON' || target.tagName === 'A')
 
       if (event.code === 'Space') {
+        if (isClickTarget) return
         event.preventDefault()
         togglePlay()
       } else if (event.code === 'ArrowRight') {
