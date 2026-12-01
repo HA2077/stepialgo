@@ -39,7 +39,8 @@ Use the named Tailwind class, never a raw hex value, inside components.
 When the renderers land, they map the frozen `HighlightRole` values onto these
 tokens so every view reads the same:
 
-- `active`, `compare` — brand emerald
+- `active` — brand emerald
+- `compare` — warning amber, kept distinct from `active`
 - `swap` — danger rose
 - `range` — brand-soft with a brand border
 - `visited` — stone raised

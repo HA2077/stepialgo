@@ -9,7 +9,8 @@ Worker; React and TypeScript render the recorded `Step<State>` snapshots.
 - Core contracts, Pyodide bridge, playback hook, sound helper, and algorithm
   registry are implemented.
 - Vitest coverage exists for playback, sound, and registry behavior.
-- Python algorithm files and the visualizer UI are still in progress.
+- The bars renderer and sorting/searching input controls are implemented;
+  remaining visualizers are still in progress.
 - Only `public/python/hello_test.py` exists today. Registry `pyPath` values
   point at planned Python files, so runs will 404 until those files are added.
 
@@ -51,6 +52,11 @@ src/
     pyRunner.ts       Worker singleton, Python runner API, runtime status hook
     useStepPlayer.ts  Playback state, speed control, keyboard shortcuts
     sound.ts          Web Audio tone synthesis and mute state
+    visualizerData.ts Custom input parser and sort-state guard
+  components/
+    InputControls.tsx Presets, size slider, validated custom input, clear
+  renderers/
+    BarsView.tsx      Proportional bars, highlight colors, auxiliary row
   data/
     registry.ts       Algorithm metadata, Big-O, pseudocode, input generators
   tests/              Vitest suites
@@ -61,7 +67,8 @@ tests_py/             Native pytest suites
 ## Runtime flow
 
 1. Read an `AlgorithmMeta` entry from `src/data/registry.ts`.
-2. Call `generateInput(caseType, size)` to create a JSON-serializable input.
+2. Call `generateInput(caseType, size)`, or use a validated custom array. For
+   searching, a custom array uses its first value as `target`.
 3. Call `runPythonAlgorithm(entry.pyPath, input)`.
 4. The worker fetches the Python source, executes `run(input_data)`, and
    returns `Step<State>[]` plus the source text.
@@ -83,7 +90,8 @@ def run(input_data):
 
 Each returned step must match the frozen schema:
 
-- `state`: immutable snapshot of the visualizer state
+- `state`: immutable snapshot of the visualizer state; sorting steps use
+  `{"array": [...], "auxiliary": [...]}` with `auxiliary` optional
 - `highlights`: mapping of highlight roles to flat indices
 - `counters`: `comparisons`, `writes`, and `visited`
 - `note`: plain-English explanation
