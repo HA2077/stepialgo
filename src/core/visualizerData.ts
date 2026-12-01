@@ -45,3 +45,14 @@ export const isSortState = (value: unknown): value is SortState =>
   typeof value === 'object' &&
   value !== null &&
   Array.isArray((value as SortState).array)
+
+export const isSearchInput = (
+  value: unknown,
+): value is { array: number[]; target: number } =>
+  typeof value === 'object' &&
+  value !== null &&
+  Array.isArray((value as { array?: unknown }).array) &&
+  typeof (value as { target?: unknown }).target === 'number'
+
+export const isSearchState = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'number')

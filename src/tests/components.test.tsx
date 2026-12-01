@@ -9,6 +9,7 @@ import { setMuted } from '../core/sound'
 import type { SortState, Step } from '../core/types'
 import { parseCustomInput } from '../core/visualizerData'
 import { BarsView } from '../renderers/BarsView'
+import { CellsView } from '../renderers/CellsView'
 
 afterEach(() => {
   cleanup()
@@ -133,6 +134,60 @@ describe('BarsView', () => {
     expect(screen.getByRole('img', { name: /Auxiliary values/ })).toBeTruthy()
     const row = screen.getByRole('img', { name: /Auxiliary values/ })
     expect(row.children).toHaveLength(4)
+  })
+})
+
+describe('CellsView', () => {
+  function makeStep(
+    values: number[],
+    highlights: Step<number[]>['highlights'] = {},
+  ): Step<number[]> {
+    return {
+      state: values,
+      highlights,
+      counters: { comparisons: 0, writes: 0, visited: 0 },
+      note: 'step',
+    }
+  }
+
+  it('shows the target badge, indices, and values', () => {
+    const { container } = render(
+      <CellsView step={makeStep([4, 2, 7])} target={7} />,
+    )
+
+    expect(container.textContent).toContain('Target')
+    expect(container.textContent).toContain('7')
+    expect(container.textContent).toContain('3 cells')
+    expect(container.textContent).toContain('0')
+    expect(container.textContent).toContain('1')
+    expect(container.textContent).toContain('2')
+  })
+
+  it('gives priority to path, active, visited, then range highlights', () => {
+    const { container } = render(
+      <CellsView
+        step={makeStep([4, 2, 7, 9], {
+          range: [0, 1, 2, 3],
+          visited: [0],
+          active: [1],
+          path: [2],
+        })}
+        target={7}
+      />,
+    )
+    const cells = container.querySelectorAll(
+      '[role="img"] > div > div[aria-hidden="true"]',
+    )
+
+    expect(cells[0].className).toContain('line-through')
+    expect(cells[1].className).toContain('bg-emerald-50')
+    expect(cells[2].className).toContain('ring-1')
+    expect(cells[3].className).toContain('bg-emerald-50/60')
+  })
+
+  it('handles an empty array', () => {
+    render(<CellsView step={makeStep([])} target={3} />)
+    expect(screen.getByText('Empty array')).toBeTruthy()
   })
 })
 

@@ -13,9 +13,14 @@ import type {
   Step,
 } from './core/types'
 import { useStepPlayer } from './core/useStepPlayer'
-import { isSortState } from './core/visualizerData'
+import {
+  isSearchInput,
+  isSearchState,
+  isSortState,
+} from './core/visualizerData'
 import { getAlgorithmById, getAlgorithmsByCategory } from './data/registry'
 import { BarsView } from './renderers/BarsView'
+import { CellsView } from './renderers/CellsView'
 
 const DEFAULT_SIZE = 12
 
@@ -40,6 +45,7 @@ function App() {
   const [customInput, setCustomInput] = useState('')
   const [customValues, setCustomValues] = useState<number[] | null>(null)
   const [runToken, setRunToken] = useState(0)
+  const [searchTarget, setSearchTarget] = useState<number | null>(null)
 
   const algorithm = getAlgorithmById(algorithmId)
 
@@ -68,6 +74,12 @@ function App() {
         : customValues
       : algorithm.generateInput(caseType, size)
 
+    setSearchTarget(
+      isSearchInput(input) && algorithm.category === 'searching'
+        ? input.target
+        : null,
+    )
+
     runPythonAlgorithm(algorithm.pyPath, input)
       .then((result) => {
         if (!cancelled) setSteps(result.steps)
@@ -89,6 +101,11 @@ function App() {
   const player = useStepPlayer(steps, (step) => playStepTone(step.toneValue))
   const currentStep = steps[player.currentIndex]
   const showBars = currentStep ? isSortState(currentStep.state) : false
+  const showCells = currentStep
+    ? algorithm?.category === 'searching' &&
+      isSearchState(currentStep.state) &&
+      typeof searchTarget === 'number'
+    : false
   const statusDot = loading
     ? 'bg-amber-500 dark:bg-amber-400'
     : error
@@ -263,12 +280,20 @@ function App() {
                 ) : currentStep ? (
                   <div
                     key={`${algorithmId}-trace`}
-                    className={`w-full motion-safe:animate-trace-in ${showBars ? 'max-w-5xl' : 'max-w-2xl'}`}
+                    className={`w-full motion-safe:animate-trace-in ${showBars || showCells ? 'max-w-5xl' : 'max-w-2xl'}`}
                     aria-live="polite"
                   >
                     {showBars ? (
                       <div className="mb-6">
                         <BarsView step={currentStep as Step<SortState>} />
+                      </div>
+                    ) : null}
+                    {showCells ? (
+                      <div className="mb-6">
+                        <CellsView
+                          step={currentStep as Step<number[]>}
+                          target={searchTarget as number}
+                        />
                       </div>
                     ) : null}
 

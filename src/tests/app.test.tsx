@@ -155,4 +155,33 @@ describe('App shell', () => {
       target: 10,
     })
   })
+
+  it('renders the cells view with the active search target', async () => {
+    runPythonAlgorithm.mockResolvedValue({
+      steps: [
+        {
+          state: [10, 3, 7, 1],
+          highlights: { active: [0] },
+          counters: { comparisons: 0, writes: 0, visited: 0 },
+          note: 'Ready',
+        },
+      ],
+      sourceCode: '',
+    })
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Searching' }))
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('img', { name: /Search array values/ }),
+      ).toBeTruthy(),
+    )
+    expect(screen.getByText('Target').parentElement?.textContent).toContain('10')
+  })
 })
