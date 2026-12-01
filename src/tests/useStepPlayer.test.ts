@@ -132,6 +132,39 @@ describe('useStepPlayer', () => {
     }
   })
 
+  it('defers Space to focused buttons and form controls', () => {
+    const steps = makeSteps(3)
+    const { result } = renderHook(() => useStepPlayer(steps))
+
+    const button = document.createElement('button')
+    const select = document.createElement('select')
+    document.body.append(button, select)
+
+    act(() => {
+      button.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'Space', bubbles: true }),
+      )
+    })
+    expect(result.current.isPlaying).toBe(false)
+
+    act(() => {
+      button.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true }),
+      )
+    })
+    expect(result.current.currentIndex).toBe(1)
+
+    act(() => {
+      select.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'ArrowLeft', bubbles: true }),
+      )
+    })
+    expect(result.current.currentIndex).toBe(1)
+
+    button.remove()
+    select.remove()
+  })
+
   it('reports the current step through onStepChange', () => {
     const steps = makeSteps(3)
     const onStepChange = vi.fn()
