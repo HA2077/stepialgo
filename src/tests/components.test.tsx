@@ -7,7 +7,10 @@ import { Navbar } from '../components/Navbar'
 import { PlaybackBar } from '../components/PlaybackBar'
 import { setMuted } from '../core/sound'
 import type { SortState, Step } from '../core/types'
-import { parseCustomInput } from '../core/visualizerData'
+import {
+  parseCustomInput,
+  parseTargetInput,
+} from '../core/visualizerData'
 import { BarsView } from '../renderers/BarsView'
 import { CellsView } from '../renderers/CellsView'
 
@@ -222,6 +225,64 @@ describe('InputControls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(handlers.onClear).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('Target')).toBeNull()
+  })
+
+  it('requires an explicit integer target for searching', () => {
+    const handlers = {
+      onCaseChange: vi.fn(),
+      onSizeChange: vi.fn(),
+      onCustomInputChange: vi.fn(),
+      onTargetInputChange: vi.fn(),
+      onApplyCustom: vi.fn(),
+      onClear: vi.fn(),
+    }
+    const view = render(
+      <InputControls
+        caseType="random"
+        size={12}
+        customInput="10, 3, 7, 1"
+        showTarget
+        targetInput=""
+        {...handlers}
+      />,
+    )
+
+    expect(screen.getByLabelText('Target')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(handlers.onApplyCustom).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toMatch(/target integer/i)
+
+    view.rerender(
+      <InputControls
+        caseType="random"
+        size={12}
+        customInput="10, 3, 7, 1"
+        showTarget
+        targetInput="7"
+        {...handlers}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(handlers.onApplyCustom).toHaveBeenCalledWith([10, 3, 7, 1], 7)
+
+    view.rerender(
+      <InputControls
+        caseType="random"
+        size={12}
+        customInput="10, 3, 7, 1"
+        showTarget
+        targetInput="abc"
+        {...handlers}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(handlers.onApplyCustom).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert').textContent).toMatch(/whole number/)
+
+    expect(parseTargetInput('10000').value).toBe(999)
+    expect(parseTargetInput('-5000').value).toBe(-999)
+    expect(parseTargetInput('2.5').error).toMatch(/whole number/)
   })
 
   it('caps custom input safely and reports invalid text', () => {

@@ -107,6 +107,12 @@ describe('algorithm registry', () => {
       target: 8,
     })
 
+    const linearWorst = requireAlgorithm('linear-search').generateInput(
+      'worst',
+      7,
+    ) as SearchInput
+    expect(linearWorst.array).not.toContain(linearWorst.target)
+
     const graphBest = requireAlgorithm('bfs').generateInput(
       'best',
       6,

@@ -41,6 +41,23 @@ export const parseCustomInput = (text: string): ParsedInput => {
   return { values, error }
 }
 
+export interface ParsedTarget {
+  value: number | null
+  error: string | null
+}
+
+export const parseTargetInput = (text: string): ParsedTarget => {
+  const token = text.trim()
+  if (!token) return { value: null, error: 'Enter a target integer.' }
+
+  const value = Number(token)
+  if (!Number.isInteger(value)) {
+    return { value: null, error: 'Target must be a whole number.' }
+  }
+
+  return { value: Math.min(999, Math.max(-999, value)), error: null }
+}
+
 export const isSortState = (value: unknown): value is SortState =>
   typeof value === 'object' &&
   value !== null &&

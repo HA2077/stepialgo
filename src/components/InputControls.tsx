@@ -3,16 +3,20 @@ import type { InputCaseType } from '../core/types'
 import {
   MAX_INPUT_VALUES,
   parseCustomInput,
+  parseTargetInput,
 } from '../core/visualizerData'
 
 interface InputControlsProps {
   caseType: InputCaseType
   size: number
   customInput: string
+  showTarget?: boolean
+  targetInput?: string
   onCaseChange: (caseType: InputCaseType) => void
   onSizeChange: (size: number) => void
   onCustomInputChange: (text: string) => void
-  onApplyCustom: (values: number[]) => void
+  onTargetInputChange?: (text: string) => void
+  onApplyCustom: (values: number[], target?: number) => void
   onClear: () => void
 }
 
@@ -32,18 +36,36 @@ export function InputControls({
   caseType,
   size,
   customInput,
+  showTarget = false,
+  targetInput = '',
   onCaseChange,
   onSizeChange,
   onCustomInputChange,
+  onTargetInputChange = () => {},
   onApplyCustom,
   onClear,
 }: InputControlsProps) {
-  const error = customInput.trim() ? parseCustomInput(customInput).error : null
+  const arrayError = customInput.trim()
+    ? parseCustomInput(customInput).error
+    : null
+  const targetError = showTarget && customInput.trim()
+    ? parseTargetInput(targetInput).error
+    : null
+  const error = [arrayError, targetError].filter(Boolean).join(' ')
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const { values } = parseCustomInput(customInput)
-    if (values.length > 0) onApplyCustom(values)
+    if (values.length === 0) return
+
+    if (showTarget) {
+      const { value, error: targetProblem } = parseTargetInput(targetInput)
+      if (value === null || targetProblem) return
+      onApplyCustom(values, value)
+      return
+    }
+
+    onApplyCustom(values)
   }
 
   return (
@@ -108,6 +130,24 @@ export function InputControls({
           onChange={(event) => onCustomInputChange(event.target.value)}
           className={`h-8 w-40 rounded-md border border-stone-200 bg-white px-2 font-mono text-[11px] tabular-nums text-stone-800 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 ${focusRing}`}
         />
+        {showTarget ? (
+          <>
+            <label htmlFor="custom-target" className="sr-only">
+              Target
+            </label>
+            <input
+              id="custom-target"
+              type="text"
+              inputMode="numeric"
+              spellCheck={false}
+              placeholder="target"
+              value={targetInput}
+              aria-invalid={targetError !== null}
+              onChange={(event) => onTargetInputChange(event.target.value)}
+              className={`h-8 w-20 rounded-md border border-stone-200 bg-white px-2 font-mono text-[11px] tabular-nums text-stone-800 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 ${focusRing}`}
+            />
+          </>
+        ) : null}
         <button
           type="submit"
           className={`${button} h-8 border-stone-200 text-stone-600 hover:border-stone-300 hover:text-stone-950 dark:border-stone-700 dark:text-stone-300 dark:hover:border-stone-600 dark:hover:text-stone-100`}

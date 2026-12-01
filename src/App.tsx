@@ -44,6 +44,8 @@ function App() {
   const [size, setSize] = useState(DEFAULT_SIZE)
   const [customInput, setCustomInput] = useState('')
   const [customValues, setCustomValues] = useState<number[] | null>(null)
+  const [customTargetInput, setCustomTargetInput] = useState('')
+  const [customTarget, setCustomTarget] = useState<number | null>(null)
   const [runToken, setRunToken] = useState(0)
   const [searchTarget, setSearchTarget] = useState<number | null>(null)
 
@@ -70,7 +72,7 @@ function App() {
 
     const input = customValues
       ? algorithm.category === 'searching'
-        ? { array: customValues, target: customValues[0] }
+        ? { array: customValues, target: customTarget ?? customValues[0] }
         : customValues
       : algorithm.generateInput(caseType, size)
 
@@ -96,7 +98,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [algorithm, caseType, size, customValues, runToken])
+  }, [algorithm, caseType, size, customValues, customTarget, runToken])
 
   const player = useStepPlayer(steps, (step) => playStepTone(step.toneValue))
   const currentStep = steps[player.currentIndex]
@@ -117,21 +119,32 @@ function App() {
       ? 'trace error'
       : `${pad(steps.length)} steps`
 
+  function applyCustom(values: number[], target?: number) {
+    setCustomValues(values)
+    setCustomTarget(typeof target === 'number' ? target : null)
+  }
+
   function changeCase(nextCase: InputCaseType) {
     setCaseType(nextCase)
     setCustomInput('')
+    setCustomTargetInput('')
     setCustomValues(null)
+    setCustomTarget(null)
   }
 
   function changeSize(nextSize: number) {
     setSize(nextSize)
     setCustomInput('')
+    setCustomTargetInput('')
     setCustomValues(null)
+    setCustomTarget(null)
   }
 
   function clearInput() {
     setCustomInput('')
+    setCustomTargetInput('')
     setCustomValues(null)
+    setCustomTarget(null)
     setCaseType('random')
     setSize(DEFAULT_SIZE)
     setRunToken((token) => token + 1)
@@ -219,10 +232,13 @@ function App() {
                   caseType={caseType}
                   size={size}
                   customInput={customInput}
+                  showTarget={category === 'searching'}
+                  targetInput={customTargetInput}
                   onCaseChange={changeCase}
                   onSizeChange={changeSize}
                   onCustomInputChange={setCustomInput}
-                  onApplyCustom={setCustomValues}
+                  onTargetInputChange={setCustomTargetInput}
+                  onApplyCustom={applyCustom}
                   onClear={clearInput}
                 />
               ) : null}
