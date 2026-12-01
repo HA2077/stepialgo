@@ -116,4 +116,43 @@ describe('App shell', () => {
 
     icon.remove()
   })
+
+  it('reruns with presets, custom input, and clear', async () => {
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Worst Case' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual(
+      Array.from({ length: 12 }, (_, index) => 12 - index),
+    )
+
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual([10, 3, 7, 1])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    const cleared = runPythonAlgorithm.mock.calls.at(-1)?.[1]
+    expect(Array.isArray(cleared)).toBe(true)
+    expect(cleared).toHaveLength(12)
+    expect(
+      (screen.getByLabelText('Custom input') as HTMLInputElement).value,
+    ).toBe('')
+  })
+
+  it('uses the first custom value as the search target', async () => {
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Searching' }))
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual({
+      array: [10, 3, 7, 1],
+      target: 10,
+    })
+  })
 })

@@ -2,9 +2,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AlgorithmPicker } from '../components/AlgorithmPicker'
+import { InputControls } from '../components/InputControls'
 import { Navbar } from '../components/Navbar'
 import { PlaybackBar } from '../components/PlaybackBar'
 import { setMuted } from '../core/sound'
+import type { SortState, Step } from '../core/types'
+import { parseCustomInput } from '../core/visualizerData'
+import { BarsView } from '../renderers/BarsView'
 
 afterEach(() => {
   cleanup()
@@ -71,6 +75,126 @@ describe('AlgorithmPicker', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /Linear Search/ }))
     expect(onAlgorithmChange).toHaveBeenCalledWith('linear-search')
+  })
+})
+
+describe('BarsView', () => {
+  function makeStep(
+    array: number[],
+    highlights: Step<SortState>['highlights'] = {},
+    auxiliary?: number[],
+  ): Step<SortState> {
+    return {
+      state: auxiliary ? { array, auxiliary } : { array },
+      highlights,
+      counters: { comparisons: 0, writes: 0, visited: 0 },
+      note: 'step',
+    }
+  }
+
+  it('labels small arrays but hides labels for 80 bars', () => {
+    const small = render(<BarsView step={makeStep([10, 3, 7, 1])} />)
+    expect(small.container.textContent).toContain('10')
+    expect(small.container.textContent).toContain('1')
+
+    cleanup()
+    const large = render(
+      <BarsView step={makeStep(Array.from({ length: 80 }, (_, i) => i + 1))} />,
+    )
+    expect(large.container.textContent).toBe('')
+    expect(large.container.querySelectorAll('[role="img"]')).toHaveLength(1)
+  })
+
+  it('gives each highlight role a distinct bar color', () => {
+    const { container } = render(
+      <BarsView
+        step={makeStep([5, 5, 5, 5, 5], {
+          swap: [0],
+          active: [1],
+          compare: [2],
+          sorted: [3],
+          range: [4],
+        })}
+      />,
+    )
+    const columns = container.querySelector('[role="img"]')?.children ?? []
+    const bars = Array.from(columns).map((column) =>
+      column.querySelector('div[aria-hidden="true"]'),
+    )
+    expect(bars[0]?.className).toContain('bg-rose-600')
+    expect(bars[1]?.className).toContain('bg-emerald-700')
+    expect(bars[2]?.className).toContain('bg-amber-500')
+    expect(bars[3]?.className).toContain('bg-emerald-600')
+    expect(bars[4]?.className).toContain('bg-emerald-50')
+  })
+
+  it('renders an aligned auxiliary row when present', () => {
+    render(<BarsView step={makeStep([4, 2, 3], {}, [0, 1, 2, 5])} />)
+    expect(screen.getByRole('img', { name: /Auxiliary values/ })).toBeTruthy()
+    const row = screen.getByRole('img', { name: /Auxiliary values/ })
+    expect(row.children).toHaveLength(4)
+  })
+})
+
+describe('InputControls', () => {
+  it('applies presets, size, custom numbers, and clear', () => {
+    const handlers = {
+      onCaseChange: vi.fn(),
+      onSizeChange: vi.fn(),
+      onCustomInputChange: vi.fn(),
+      onApplyCustom: vi.fn(),
+      onClear: vi.fn(),
+    }
+    render(
+      <InputControls
+        caseType="random"
+        size={12}
+        customInput="10, 3, 7, 1"
+        {...handlers}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Worst Case' }))
+    expect(handlers.onCaseChange).toHaveBeenCalledWith('worst')
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Array size' }), {
+      target: { value: '80' },
+    })
+    expect(handlers.onSizeChange).toHaveBeenCalledWith(80)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(handlers.onApplyCustom).toHaveBeenCalledWith([10, 3, 7, 1])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(handlers.onClear).toHaveBeenCalledTimes(1)
+  })
+
+  it('caps custom input safely and reports invalid text', () => {
+    expect(parseCustomInput('10, 3, 7, 1').values).toEqual([10, 3, 7, 1])
+    expect(parseCustomInput('5000, -4, x, 2.9')).toEqual({
+      values: [999, 0, 2],
+      error: 'Use numbers separated by commas.',
+    })
+
+    const capped = parseCustomInput(
+      Array.from({ length: 100 }, () => '1').join(', '),
+    )
+    expect(capped.values).toHaveLength(80)
+    expect(capped.error).toMatch(/first 80/)
+
+    render(
+      <InputControls
+        caseType="random"
+        size={12}
+        customInput="abc"
+        onCaseChange={vi.fn()}
+        onSizeChange={vi.fn()}
+        onCustomInputChange={vi.fn()}
+        onApplyCustom={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('alert').textContent).toMatch(/numbers/)
   })
 })
 

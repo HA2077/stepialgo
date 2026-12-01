@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react'
 import { AlgorithmPicker } from './components/AlgorithmPicker'
+import { InputControls } from './components/InputControls'
 import { Navbar } from './components/Navbar'
 import type { AppView } from './components/Navbar'
 import { PlaybackBar } from './components/PlaybackBar'
 import { runPythonAlgorithm } from './core/pyRunner'
 import { playStepTone } from './core/sound'
-import type { AlgorithmCategory, Step } from './core/types'
+import type {
+  AlgorithmCategory,
+  InputCaseType,
+  SortState,
+  Step,
+} from './core/types'
 import { useStepPlayer } from './core/useStepPlayer'
+import { isSortState } from './core/visualizerData'
 import { getAlgorithmById, getAlgorithmsByCategory } from './data/registry'
+import { BarsView } from './renderers/BarsView'
 
 const DEFAULT_SIZE = 12
 
@@ -27,6 +35,11 @@ function App() {
   const [steps, setSteps] = useState<Step<unknown>[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [caseType, setCaseType] = useState<InputCaseType>('random')
+  const [size, setSize] = useState(DEFAULT_SIZE)
+  const [customInput, setCustomInput] = useState('')
+  const [customValues, setCustomValues] = useState<number[] | null>(null)
+  const [runToken, setRunToken] = useState(0)
 
   const algorithm = getAlgorithmById(algorithmId)
 
@@ -49,10 +62,13 @@ function App() {
     setError(null)
     setSteps([])
 
-    runPythonAlgorithm(
-      algorithm.pyPath,
-      algorithm.generateInput('random', DEFAULT_SIZE),
-    )
+    const input = customValues
+      ? algorithm.category === 'searching'
+        ? { array: customValues, target: customValues[0] }
+        : customValues
+      : algorithm.generateInput(caseType, size)
+
+    runPythonAlgorithm(algorithm.pyPath, input)
       .then((result) => {
         if (!cancelled) setSteps(result.steps)
       })
@@ -68,10 +84,11 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [algorithm])
+  }, [algorithm, caseType, size, customValues, runToken])
 
   const player = useStepPlayer(steps, (step) => playStepTone(step.toneValue))
   const currentStep = steps[player.currentIndex]
+  const showBars = currentStep ? isSortState(currentStep.state) : false
   const statusDot = loading
     ? 'bg-amber-500 dark:bg-amber-400'
     : error
@@ -82,6 +99,26 @@ function App() {
     : error
       ? 'trace error'
       : `${pad(steps.length)} steps`
+
+  function changeCase(nextCase: InputCaseType) {
+    setCaseType(nextCase)
+    setCustomInput('')
+    setCustomValues(null)
+  }
+
+  function changeSize(nextSize: number) {
+    setSize(nextSize)
+    setCustomInput('')
+    setCustomValues(null)
+  }
+
+  function clearInput() {
+    setCustomInput('')
+    setCustomValues(null)
+    setCaseType('random')
+    setSize(DEFAULT_SIZE)
+    setRunToken((token) => token + 1)
+  }
 
   function changeCategory(nextCategory: AlgorithmCategory) {
     setCategory(nextCategory)
@@ -160,6 +197,19 @@ function App() {
                 </div>
               </header>
 
+              {category === 'sorting' || category === 'searching' ? (
+                <InputControls
+                  caseType={caseType}
+                  size={size}
+                  customInput={customInput}
+                  onCaseChange={changeCase}
+                  onSizeChange={changeSize}
+                  onCustomInputChange={setCustomInput}
+                  onApplyCustom={setCustomValues}
+                  onClear={clearInput}
+                />
+              ) : null}
+
               <div className="trace-grid relative flex flex-1 items-center justify-center p-6 sm:p-10">
                 <span
                   aria-hidden="true"
@@ -213,9 +263,15 @@ function App() {
                 ) : currentStep ? (
                   <div
                     key={`${algorithmId}-trace`}
-                    className="w-full max-w-2xl motion-safe:animate-trace-in"
+                    className={`w-full motion-safe:animate-trace-in ${showBars ? 'max-w-5xl' : 'max-w-2xl'}`}
                     aria-live="polite"
                   >
+                    {showBars ? (
+                      <div className="mb-6">
+                        <BarsView step={currentStep as Step<SortState>} />
+                      </div>
+                    ) : null}
+
                     <div className="flex items-end justify-between border-b border-stone-200 pb-3 dark:border-stone-800">
                       <div className="flex items-end gap-3">
                         <span className="font-mono text-5xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">
