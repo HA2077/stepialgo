@@ -1,13 +1,26 @@
 import { useEffect, useState } from 'react'
 import { AlgorithmPicker } from './components/AlgorithmPicker'
+import { InputControls } from './components/InputControls'
 import { Navbar } from './components/Navbar'
 import type { AppView } from './components/Navbar'
 import { PlaybackBar } from './components/PlaybackBar'
 import { runPythonAlgorithm } from './core/pyRunner'
 import { playStepTone } from './core/sound'
-import type { AlgorithmCategory, Step } from './core/types'
+import type {
+  AlgorithmCategory,
+  InputCaseType,
+  SortState,
+  Step,
+} from './core/types'
 import { useStepPlayer } from './core/useStepPlayer'
+import {
+  isSearchInput,
+  isSearchState,
+  isSortState,
+} from './core/visualizerData'
 import { getAlgorithmById, getAlgorithmsByCategory } from './data/registry'
+import { BarsView } from './renderers/BarsView'
+import { CellsView } from './renderers/CellsView'
 
 const DEFAULT_SIZE = 12
 
@@ -27,6 +40,14 @@ function App() {
   const [steps, setSteps] = useState<Step<unknown>[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [caseType, setCaseType] = useState<InputCaseType>('random')
+  const [size, setSize] = useState(DEFAULT_SIZE)
+  const [customInput, setCustomInput] = useState('')
+  const [customValues, setCustomValues] = useState<number[] | null>(null)
+  const [customTargetInput, setCustomTargetInput] = useState('')
+  const [customTarget, setCustomTarget] = useState<number | null>(null)
+  const [runToken, setRunToken] = useState(0)
+  const [searchTarget, setSearchTarget] = useState<number | null>(null)
 
   const algorithm = getAlgorithmById(algorithmId)
 
@@ -49,10 +70,19 @@ function App() {
     setError(null)
     setSteps([])
 
-    runPythonAlgorithm(
-      algorithm.pyPath,
-      algorithm.generateInput('random', DEFAULT_SIZE),
+    const input = customValues
+      ? algorithm.category === 'searching'
+        ? { array: customValues, target: customTarget ?? customValues[0] }
+        : customValues
+      : algorithm.generateInput(caseType, size)
+
+    setSearchTarget(
+      isSearchInput(input) && algorithm.category === 'searching'
+        ? input.target
+        : null,
     )
+
+    runPythonAlgorithm(algorithm.pyPath, input)
       .then((result) => {
         if (!cancelled) setSteps(result.steps)
       })
@@ -68,10 +98,16 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [algorithm])
+  }, [algorithm, caseType, size, customValues, customTarget, runToken])
 
   const player = useStepPlayer(steps, (step) => playStepTone(step.toneValue))
   const currentStep = steps[player.currentIndex]
+  const showBars = currentStep ? isSortState(currentStep.state) : false
+  const showCells = currentStep
+    ? algorithm?.category === 'searching' &&
+      isSearchState(currentStep.state) &&
+      typeof searchTarget === 'number'
+    : false
   const statusDot = loading
     ? 'bg-amber-500 dark:bg-amber-400'
     : error
@@ -82,6 +118,37 @@ function App() {
     : error
       ? 'trace error'
       : `${pad(steps.length)} steps`
+
+  function applyCustom(values: number[], target?: number) {
+    setCustomValues(values)
+    setCustomTarget(typeof target === 'number' ? target : null)
+  }
+
+  function changeCase(nextCase: InputCaseType) {
+    setCaseType(nextCase)
+    setCustomInput('')
+    setCustomTargetInput('')
+    setCustomValues(null)
+    setCustomTarget(null)
+  }
+
+  function changeSize(nextSize: number) {
+    setSize(nextSize)
+    setCustomInput('')
+    setCustomTargetInput('')
+    setCustomValues(null)
+    setCustomTarget(null)
+  }
+
+  function clearInput() {
+    setCustomInput('')
+    setCustomTargetInput('')
+    setCustomValues(null)
+    setCustomTarget(null)
+    setCaseType('random')
+    setSize(DEFAULT_SIZE)
+    setRunToken((token) => token + 1)
+  }
 
   function changeCategory(nextCategory: AlgorithmCategory) {
     setCategory(nextCategory)
@@ -160,6 +227,22 @@ function App() {
                 </div>
               </header>
 
+              {category === 'sorting' || category === 'searching' ? (
+                <InputControls
+                  caseType={caseType}
+                  size={size}
+                  customInput={customInput}
+                  showTarget={category === 'searching'}
+                  targetInput={customTargetInput}
+                  onCaseChange={changeCase}
+                  onSizeChange={changeSize}
+                  onCustomInputChange={setCustomInput}
+                  onTargetInputChange={setCustomTargetInput}
+                  onApplyCustom={applyCustom}
+                  onClear={clearInput}
+                />
+              ) : null}
+
               <div className="trace-grid relative flex flex-1 items-center justify-center p-6 sm:p-10">
                 <span
                   aria-hidden="true"
@@ -213,9 +296,23 @@ function App() {
                 ) : currentStep ? (
                   <div
                     key={`${algorithmId}-trace`}
-                    className="w-full max-w-2xl motion-safe:animate-trace-in"
+                    className={`w-full motion-safe:animate-trace-in ${showBars || showCells ? 'max-w-5xl' : 'max-w-2xl'}`}
                     aria-live="polite"
                   >
+                    {showBars ? (
+                      <div className="mb-6">
+                        <BarsView step={currentStep as Step<SortState>} />
+                      </div>
+                    ) : null}
+                    {showCells ? (
+                      <div className="mb-6">
+                        <CellsView
+                          step={currentStep as Step<number[]>}
+                          target={searchTarget as number}
+                        />
+                      </div>
+                    ) : null}
+
                     <div className="flex items-end justify-between border-b border-stone-200 pb-3 dark:border-stone-800">
                       <div className="flex items-end gap-3">
                         <span className="font-mono text-5xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">

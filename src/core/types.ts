@@ -32,7 +32,10 @@ export interface Step<State> {
   toneValue?: number
 }
 
-export type SortState = number[]
+export interface SortState {
+  array: number[]
+  auxiliary?: number[]
+}
 export type SearchState = number[]
 
 export interface GraphNode {

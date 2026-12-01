@@ -121,13 +121,19 @@ export interface Step<State> {
   pseudoLine?: number;                                  // 1-based line number in the .py source file
   toneValue?: number;                                   // normalized 0..1 pitch value for Web Audio
 }
+
+export interface SortState {
+  array: number[];
+  auxiliary?: number[];                                 // optional second row (Merge / Counting Sort)
+}
 ```
 
 **Python Step Dictionary Schema (`public/python/**/*.py`):**
 Every `.py` file must define `def run(input_data) -> list[dict]:` where each returned dictionary matches:
 ```python
 {
-    "state": ...,          # list[int] for sort/search, dict for graph/queens
+    "state": ...,          # list[int] for search, dict for graph/queens,
+                           # {"array": [...], "auxiliary": [...]?} for sort
     "highlights": {...},   # dict[str, list[int]] using HighlightRole keys
     "counters": {
         "comparisons": int,

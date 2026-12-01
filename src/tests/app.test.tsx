@@ -116,4 +116,89 @@ describe('App shell', () => {
 
     icon.remove()
   })
+
+  it('reruns with presets, custom input, and clear', async () => {
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Worst Case' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual(
+      Array.from({ length: 12 }, (_, index) => 12 - index),
+    )
+
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual([10, 3, 7, 1])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    const cleared = runPythonAlgorithm.mock.calls.at(-1)?.[1]
+    expect(Array.isArray(cleared)).toBe(true)
+    expect(cleared).toHaveLength(12)
+    expect(
+      (screen.getByLabelText('Custom input') as HTMLInputElement).value,
+    ).toBe('')
+  })
+
+  it('uses the explicit custom target and keeps preset targets generated', async () => {
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Searching' }))
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.change(screen.getByLabelText('Target'), {
+      target: { value: '99' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual({
+      array: [10, 3, 7, 1],
+      target: 99,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Best Case' }))
+    const presetInput = runPythonAlgorithm.mock.calls.at(-1)?.[1] as {
+      array: number[]
+      target: number
+    }
+    expect(presetInput.array).toContain(presetInput.target)
+    expect((screen.getByLabelText('Target') as HTMLInputElement).value).toBe('')
+  })
+
+  it('renders the cells view with the active search target', async () => {
+    runPythonAlgorithm.mockResolvedValue({
+      steps: [
+        {
+          state: [10, 3, 7, 1],
+          highlights: { active: [0] },
+          counters: { comparisons: 0, writes: 0, visited: 0 },
+          note: 'Ready',
+        },
+      ],
+      sourceCode: '',
+    })
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Searching' }))
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.change(screen.getByLabelText('Target'), {
+      target: { value: '10' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('img', { name: /Search array values/ }),
+      ).toBeTruthy(),
+    )
+    const badgeLabel = screen
+      .getAllByText('Target')
+      .find((node) => node.tagName === 'SPAN')
+    expect(badgeLabel?.parentElement?.textContent).toContain('10')
+  })
 })

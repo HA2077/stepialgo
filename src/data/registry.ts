@@ -76,7 +76,7 @@ function makeSearchInput(
   if (array.length === 0) return { array, target: 0 }
   if (caseType === 'best') return { array, target: bestTarget(array) }
   if (caseType === 'worst') {
-    return { array, target: array[array.length - 1] + 1 }
+    return { array, target: Math.max(...array) + 1 }
   }
 
   return {
