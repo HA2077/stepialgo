@@ -1,4 +1,4 @@
-import type { SortState } from './types'
+import type { GraphState, QueensState, SortState } from './types'
 
 export const MAX_INPUT_VALUES = 80
 const MAX_VALUE = 999
@@ -73,3 +73,25 @@ export const isSearchInput = (
 
 export const isSearchState = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'number')
+
+export const isGraphState = (value: unknown): value is GraphState => {
+  if (typeof value !== 'object' || value === null) return false
+  const state = value as Partial<GraphState>
+  return (
+    Array.isArray(state.nodes) &&
+    Array.isArray(state.edges) &&
+    Array.isArray(state.distances) &&
+    typeof state.start === 'number' &&
+    typeof state.end === 'number'
+  )
+}
+
+export const isQueensState = (value: unknown): value is QueensState => {
+  if (typeof value !== 'object' || value === null) return false
+  const state = value as Partial<QueensState>
+  return (
+    typeof state.n === 'number' &&
+    Array.isArray(state.queens) &&
+    state.queens.every((col) => typeof col === 'number')
+  )
+}

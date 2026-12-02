@@ -1,26 +1,41 @@
 import { useEffect, useState } from 'react'
 import { AlgorithmPicker } from './components/AlgorithmPicker'
+import { ComplexityPanel } from './components/ComplexityPanel'
 import { InputControls } from './components/InputControls'
 import { Navbar } from './components/Navbar'
 import type { AppView } from './components/Navbar'
 import { PlaybackBar } from './components/PlaybackBar'
+import { PseudocodePanel } from './components/PseudocodePanel'
 import { runPythonAlgorithm } from './core/pyRunner'
 import { playStepTone } from './core/sound'
 import type {
   AlgorithmCategory,
+  GraphState,
   InputCaseType,
+  QueensState,
   SortState,
   Step,
 } from './core/types'
 import { useStepPlayer } from './core/useStepPlayer'
 import {
+  isGraphState,
+  isQueensState,
   isSearchInput,
   isSearchState,
   isSortState,
 } from './core/visualizerData'
 import { getAlgorithmById, getAlgorithmsByCategory } from './data/registry'
 import { BarsView } from './renderers/BarsView'
+import { BoardView } from './renderers/BoardView'
 import { CellsView } from './renderers/CellsView'
+import { GridView } from './renderers/GridView'
+import type { GridConfig } from './utils/gridToGraphAdapter'
+import { createGrid, gridToGraph, resetGrid } from './utils/gridToGraphAdapter'
+import {
+  clearMaze,
+  generateMaze,
+  generateWeightedTerrain,
+} from './utils/mazeGen'
 
 const DEFAULT_SIZE = 12
 
@@ -38,6 +53,7 @@ function App() {
   const [category, setCategory] = useState<AlgorithmCategory>('sorting')
   const [algorithmId, setAlgorithmId] = useState('bubble-sort')
   const [steps, setSteps] = useState<Step<unknown>[]>([])
+  const [sourceCode, setSourceCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [caseType, setCaseType] = useState<InputCaseType>('random')
@@ -48,6 +64,8 @@ function App() {
   const [customTarget, setCustomTarget] = useState<number | null>(null)
   const [runToken, setRunToken] = useState(0)
   const [searchTarget, setSearchTarget] = useState<number | null>(null)
+  const [grid, setGrid] = useState<GridConfig>(() => createGrid(8, 12))
+  const [boardSize, setBoardSize] = useState(4)
 
   const algorithm = getAlgorithmById(algorithmId)
 
@@ -69,12 +87,18 @@ function App() {
     setLoading(true)
     setError(null)
     setSteps([])
+    setSourceCode('')
 
-    const input = customValues
-      ? algorithm.category === 'searching'
-        ? { array: customValues, target: customTarget ?? customValues[0] }
-        : customValues
-      : algorithm.generateInput(caseType, size)
+    const input =
+      algorithm.category === 'graph'
+        ? gridToGraph(grid)
+        : algorithm.category === 'backtracking'
+          ? { n: boardSize }
+          : customValues
+            ? algorithm.category === 'searching'
+              ? { array: customValues, target: customTarget ?? customValues[0] }
+              : customValues
+            : algorithm.generateInput(caseType, size)
 
     setSearchTarget(
       isSearchInput(input) && algorithm.category === 'searching'
@@ -84,7 +108,9 @@ function App() {
 
     runPythonAlgorithm(algorithm.pyPath, input)
       .then((result) => {
-        if (!cancelled) setSteps(result.steps)
+        if (cancelled) return
+        setSteps(result.steps)
+        setSourceCode(result.sourceCode)
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
@@ -98,7 +124,16 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [algorithm, caseType, size, customValues, customTarget, runToken])
+  }, [
+    algorithm,
+    caseType,
+    size,
+    customValues,
+    customTarget,
+    runToken,
+    grid,
+    boardSize,
+  ])
 
   const player = useStepPlayer(steps, (step) => playStepTone(step.toneValue))
   const currentStep = steps[player.currentIndex]
@@ -107,6 +142,12 @@ function App() {
     ? algorithm?.category === 'searching' &&
       isSearchState(currentStep.state) &&
       typeof searchTarget === 'number'
+    : false
+  const showGrid = currentStep
+    ? algorithm?.category === 'graph' && isGraphState(currentStep.state)
+    : false
+  const showBoard = currentStep
+    ? algorithm?.category === 'backtracking' && isQueensState(currentStep.state)
     : false
   const statusDot = loading
     ? 'bg-amber-500 dark:bg-amber-400'
@@ -147,6 +188,28 @@ function App() {
     setCustomTarget(null)
     setCaseType('random')
     setSize(DEFAULT_SIZE)
+    setGrid((current) => resetGrid(current))
+    setRunToken((token) => token + 1)
+  }
+
+  function changeGrid(next: GridConfig) {
+    setGrid(next)
+  }
+
+  function changeGridSize(rows: number, cols: number) {
+    setGrid(createGrid(rows, cols))
+  }
+
+  function mazeGrid() {
+    setGrid((current) => generateMaze(clearMaze(current)))
+  }
+
+  function terrainGrid() {
+    setGrid((current) => generateWeightedTerrain(current))
+  }
+
+  function clearGrid() {
+    setGrid((current) => clearMaze(current))
     setRunToken((token) => token + 1)
   }
 
@@ -189,7 +252,7 @@ function App() {
         className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8"
       >
         {view === 'visualizer' ? (
-          <div className="grid gap-4 motion-safe:animate-page-in md:grid-cols-[248px_minmax(0,1fr)]">
+          <div className="grid gap-4 motion-safe:animate-page-in lg:grid-cols-[248px_minmax(0,1fr)_300px] md:grid-cols-[248px_minmax(0,1fr)]">
             <AlgorithmPicker
               category={category}
               algorithmId={algorithmId}
@@ -241,6 +304,39 @@ function App() {
                   onApplyCustom={applyCustom}
                   onClear={clearInput}
                 />
+              ) : null}
+
+              {category === 'backtracking' ? (
+                <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-2.5 dark:border-stone-800">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                    Board
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Board size"
+                    className="flex items-center gap-0.5 rounded-lg bg-stone-100 p-0.5 dark:bg-stone-800"
+                  >
+                    {[4, 5, 6, 7, 8].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={boardSize === n}
+                        aria-label={`${n} by ${n} board`}
+                        onClick={() => setBoardSize(n)}
+                        className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                          boardSize === n
+                            ? 'bg-white text-emerald-700 shadow-sm dark:bg-stone-950 dark:text-emerald-300'
+                            : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="ms-auto font-mono text-[10px] tabular-nums text-stone-500 dark:text-stone-400">
+                    {boardSize * boardSize} squares
+                  </span>
+                </div>
               ) : null}
 
               <div className="trace-grid relative flex flex-1 items-center justify-center p-6 sm:p-10">
@@ -296,7 +392,11 @@ function App() {
                 ) : currentStep ? (
                   <div
                     key={`${algorithmId}-trace`}
-                    className={`w-full motion-safe:animate-trace-in ${showBars || showCells ? 'max-w-5xl' : 'max-w-2xl'}`}
+                    className={`w-full motion-safe:animate-trace-in ${
+                      showBars || showCells || showGrid || showBoard
+                        ? 'max-w-5xl'
+                        : 'max-w-2xl'
+                    }`}
                     aria-live="polite"
                   >
                     {showBars ? (
@@ -309,6 +409,27 @@ function App() {
                         <CellsView
                           step={currentStep as Step<number[]>}
                           target={searchTarget as number}
+                        />
+                      </div>
+                    ) : null}
+                    {showGrid ? (
+                      <div className="mb-6">
+                        <GridView
+                          grid={grid}
+                          step={currentStep as Step<GraphState>}
+                          onGridChange={changeGrid}
+                          onGenerateMaze={mazeGrid}
+                          onGenerateTerrain={terrainGrid}
+                          onClear={clearGrid}
+                          onGridSizeChange={changeGridSize}
+                        />
+                      </div>
+                    ) : null}
+                    {showBoard ? (
+                      <div className="mb-6">
+                        <BoardView
+                          step={currentStep as Step<QueensState>}
+                          n={boardSize}
                         />
                       </div>
                     ) : null}
@@ -387,6 +508,29 @@ function App() {
                 />
               </div>
             </section>
+
+            <aside
+              aria-label="Inspection panels"
+              className="flex min-w-0 flex-col gap-4 md:col-span-2 lg:col-span-1"
+            >
+              <ComplexityPanel
+                algorithm={algorithm}
+                stepCount={steps.length}
+                counters={currentStep?.counters}
+                category={category}
+              />
+              <PseudocodePanel
+                sourceCode={sourceCode}
+                pseudocode={algorithm?.pseudocode}
+                pseudoLine={currentStep?.pseudoLine}
+                pyPath={algorithm?.pyPath}
+              />
+
+              <div className="hidden items-center justify-center gap-1.5 border-t border-stone-200 pt-3 font-mono text-[9px] uppercase tracking-[0.2em] text-stone-400 md:flex dark:border-stone-800 dark:text-stone-600">
+                <span aria-hidden="true" className="inline-block size-1 rounded-full bg-emerald-500/60" />
+                live inspection
+              </div>
+            </aside>
           </div>
         ) : (
           <section
