@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AlgorithmPicker } from './components/AlgorithmPicker'
+import { ComplexityPanel } from './components/ComplexityPanel'
 import { InputControls } from './components/InputControls'
 import { Navbar } from './components/Navbar'
 import type { AppView } from './components/Navbar'
 import { PlaybackBar } from './components/PlaybackBar'
+import { PseudocodePanel } from './components/PseudocodePanel'
 import { runPythonAlgorithm } from './core/pyRunner'
 import { playStepTone } from './core/sound'
 import type {
@@ -38,6 +40,7 @@ function App() {
   const [category, setCategory] = useState<AlgorithmCategory>('sorting')
   const [algorithmId, setAlgorithmId] = useState('bubble-sort')
   const [steps, setSteps] = useState<Step<unknown>[]>([])
+  const [sourceCode, setSourceCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [caseType, setCaseType] = useState<InputCaseType>('random')
@@ -69,6 +72,7 @@ function App() {
     setLoading(true)
     setError(null)
     setSteps([])
+    setSourceCode('')
 
     const input = customValues
       ? algorithm.category === 'searching'
@@ -84,7 +88,9 @@ function App() {
 
     runPythonAlgorithm(algorithm.pyPath, input)
       .then((result) => {
-        if (!cancelled) setSteps(result.steps)
+        if (cancelled) return
+        setSteps(result.steps)
+        setSourceCode(result.sourceCode)
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
@@ -189,7 +195,7 @@ function App() {
         className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8"
       >
         {view === 'visualizer' ? (
-          <div className="grid gap-4 motion-safe:animate-page-in md:grid-cols-[248px_minmax(0,1fr)]">
+          <div className="grid gap-4 motion-safe:animate-page-in lg:grid-cols-[248px_minmax(0,1fr)_300px] md:grid-cols-[248px_minmax(0,1fr)]">
             <AlgorithmPicker
               category={category}
               algorithmId={algorithmId}
@@ -387,6 +393,29 @@ function App() {
                 />
               </div>
             </section>
+
+            <aside
+              aria-label="Inspection panels"
+              className="flex min-w-0 flex-col gap-4 md:col-span-2 lg:col-span-1"
+            >
+              <ComplexityPanel
+                algorithm={algorithm}
+                stepCount={steps.length}
+                counters={currentStep?.counters}
+                category={category}
+              />
+              <PseudocodePanel
+                sourceCode={sourceCode}
+                pseudocode={algorithm?.pseudocode}
+                pseudoLine={currentStep?.pseudoLine}
+                pyPath={algorithm?.pyPath}
+              />
+
+              <div className="hidden items-center justify-center gap-1.5 border-t border-stone-200 pt-3 font-mono text-[9px] uppercase tracking-[0.2em] text-stone-400 md:flex dark:border-stone-800 dark:text-stone-600">
+                <span aria-hidden="true" className="inline-block size-1 rounded-full bg-emerald-500/60" />
+                live inspection
+              </div>
+            </aside>
           </div>
         ) : (
           <section
