@@ -159,8 +159,9 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
 
   return (
     <div className="w-full">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Network tool" className="flex flex-wrap gap-1">
+      {interactive ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Network tool" className="flex flex-wrap gap-1">
           {TOOLS.map((item) => (
             <button
               key={item.id}
@@ -219,7 +220,8 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
         >
           Clear
         </button>
-      </div>
+        </div>
+      ) : null}
 
       <svg
         aria-label="Node-edge graph canvas"
@@ -282,22 +284,30 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
           return (
             <g
               key={node.id}
-              role="button"
+              role={interactive ? 'button' : undefined}
               aria-label={`Node ${node.id}`}
               data-node-id={node.id}
               data-x={node.x}
               data-y={node.y}
-              className="cursor-grab"
-              onPointerDown={(event) => {
-                event.stopPropagation()
-                if (tool === 'select' && !event.shiftKey && interactive) {
-                  dragRef.current = node.id
-                }
-              }}
-              onClick={(event) => {
-                event.stopPropagation()
-                handleNodeClick(node.id, event.shiftKey)
-              }}
+              className={interactive ? 'cursor-grab' : undefined}
+              onPointerDown={
+                interactive
+                  ? (event) => {
+                      event.stopPropagation()
+                      if (tool === 'select' && !event.shiftKey) {
+                        dragRef.current = node.id
+                      }
+                    }
+                  : undefined
+              }
+              onClick={
+                interactive
+                  ? (event) => {
+                      event.stopPropagation()
+                      handleNodeClick(node.id, event.shiftKey)
+                    }
+                  : undefined
+              }
             >
               <circle
                 cx={node.x}

@@ -243,4 +243,15 @@ describe('App shell', () => {
     )
     expect(screen.getByLabelText('Node-edge graph canvas')).toBeTruthy()
   })
+
+  it('renders the race page when Race Mode is selected', async () => {
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Race Mode' }))
+
+    expect(screen.getByLabelText('Race setup')).toBeTruthy()
+    expect(screen.getByLabelText('Algorithm A')).toBeTruthy()
+    expect(screen.getByLabelText('Algorithm B')).toBeTruthy()
+  })
 })

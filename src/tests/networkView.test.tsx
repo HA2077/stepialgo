@@ -133,4 +133,18 @@ describe('NetworkView', () => {
     expect(circle(2)).toContain('fill-blue-400')
     expect(circle(3)).toContain('fill-amber-300')
   })
+
+  it('hides editor controls and node interactions when read-only', () => {
+    const graph = networkPreset('diamond')
+    render(<NetworkView graph={graph} />)
+
+    expect(screen.queryByLabelText('Connect Edge')).toBeNull()
+    expect(screen.queryByLabelText('Set start')).toBeNull()
+    expect(screen.queryByLabelText('Clear network')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Network tool' })).toBeNull()
+
+    const node = screen.getByLabelText('Node 0')
+    expect(node.getAttribute('role')).toBeNull()
+    expect(node.getAttribute('class')).toBeNull()
+  })
 })
