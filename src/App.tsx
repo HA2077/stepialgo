@@ -10,6 +10,7 @@ import { runPythonAlgorithm } from './core/pyRunner'
 import { playStepTone } from './core/sound'
 import type {
   AlgorithmCategory,
+  GraphInput,
   GraphState,
   InputCaseType,
   QueensState,
@@ -29,7 +30,9 @@ import { BarsView } from './renderers/BarsView'
 import { BoardView } from './renderers/BoardView'
 import { CellsView } from './renderers/CellsView'
 import { GridView } from './renderers/GridView'
+import { NetworkView } from './renderers/NetworkView'
 import type { GridConfig } from './utils/gridToGraphAdapter'
+import { emptyNetworkGraph, networkPreset } from './utils/networkGraph'
 import { createGrid, gridToGraph, resetGrid } from './utils/gridToGraphAdapter'
 import {
   clearMaze,
@@ -40,6 +43,7 @@ import {
 const DEFAULT_SIZE = 12
 
 type Theme = 'light' | 'dark'
+type GraphMode = 'grid' | 'network'
 
 let themeFadeTimer: number | undefined
 
@@ -65,6 +69,10 @@ function App() {
   const [runToken, setRunToken] = useState(0)
   const [searchTarget, setSearchTarget] = useState<number | null>(null)
   const [grid, setGrid] = useState<GridConfig>(() => createGrid(8, 12))
+  const [graphMode, setGraphMode] = useState<GraphMode>('grid')
+  const [networkGraph, setNetworkGraph] = useState<GraphInput>(() =>
+    networkPreset('dijkstra'),
+  )
   const [boardSize, setBoardSize] = useState(4)
 
   const algorithm = getAlgorithmById(algorithmId)
@@ -91,7 +99,9 @@ function App() {
 
     const input =
       algorithm.category === 'graph'
-        ? gridToGraph(grid)
+        ? graphMode === 'network'
+          ? { ...networkGraph, mode: 'network' }
+          : gridToGraph(grid)
         : algorithm.category === 'backtracking'
           ? { n: boardSize }
           : customValues
@@ -132,6 +142,8 @@ function App() {
     customTarget,
     runToken,
     grid,
+    graphMode,
+    networkGraph,
     boardSize,
   ])
 
@@ -143,9 +155,11 @@ function App() {
       isSearchState(currentStep.state) &&
       typeof searchTarget === 'number'
     : false
-  const showGrid = currentStep
+  const showGraph = currentStep
     ? algorithm?.category === 'graph' && isGraphState(currentStep.state)
     : false
+  const showGrid = showGraph && graphMode === 'grid'
+  const showNetwork = showGraph && graphMode === 'network'
   const showBoard = currentStep
     ? algorithm?.category === 'backtracking' && isQueensState(currentStep.state)
     : false
@@ -189,6 +203,7 @@ function App() {
     setCaseType('random')
     setSize(DEFAULT_SIZE)
     setGrid((current) => resetGrid(current))
+    setNetworkGraph(emptyNetworkGraph())
     setRunToken((token) => token + 1)
   }
 
@@ -279,7 +294,30 @@ function App() {
                     </p>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {category === 'graph' ? (
+                    <div
+                      role="group"
+                      aria-label="Graph mode"
+                      className="flex items-center gap-0.5 rounded-lg bg-stone-100 p-0.5 dark:bg-stone-800"
+                    >
+                      {(['grid', 'network'] as GraphMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={graphMode === mode}
+                          onClick={() => setGraphMode(mode)}
+                          className={`rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                            graphMode === mode
+                              ? 'bg-white text-emerald-700 dark:bg-stone-950 dark:text-emerald-300'
+                              : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                          }`}
+                        >
+                          {mode === 'grid' ? '2D Grid' : 'Node-Edge Network'}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   <span
                     aria-hidden="true"
                     className={`h-1.5 w-1.5 rounded-full ${statusDot}`}
@@ -393,7 +431,7 @@ function App() {
                   <div
                     key={`${algorithmId}-trace`}
                     className={`w-full motion-safe:animate-trace-in ${
-                      showBars || showCells || showGrid || showBoard
+                      showBars || showCells || showGrid || showNetwork || showBoard
                         ? 'max-w-5xl'
                         : 'max-w-2xl'
                     }`}
@@ -422,6 +460,15 @@ function App() {
                           onGenerateTerrain={terrainGrid}
                           onClear={clearGrid}
                           onGridSizeChange={changeGridSize}
+                        />
+                      </div>
+                    ) : null}
+                    {showNetwork ? (
+                      <div className="mb-6">
+                        <NetworkView
+                          graph={networkGraph}
+                          step={currentStep as Step<GraphState>}
+                          onGraphChange={setNetworkGraph}
                         />
                       </div>
                     ) : null}

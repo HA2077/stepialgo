@@ -201,4 +201,46 @@ describe('App shell', () => {
       .find((node) => node.tagName === 'SPAN')
     expect(badgeLabel?.parentElement?.textContent).toContain('10')
   })
+
+  it('runs graph algorithms on network-mode payloads', async () => {
+    const graph = {
+      nodes: [
+        { id: 0, x: 100, y: 100 },
+        { id: 1, x: 300, y: 100 },
+      ],
+      edges: [{ from: 0, to: 1, weight: 2 }],
+      start: 0,
+      end: 1,
+      directed: false,
+      distances: [0, 2],
+    }
+    runPythonAlgorithm.mockResolvedValue({
+      steps: [
+        {
+          state: graph,
+          highlights: { path: [0, 1] },
+          counters: { comparisons: 0, writes: 0, visited: 0 },
+          note: 'graph step',
+        },
+      ],
+      sourceCode: '',
+    })
+
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Graph' }))
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: 'Graph mode' })).toBeTruthy(),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Node-Edge Network' }))
+    await waitFor(() =>
+      expect(runPythonAlgorithm).toHaveBeenLastCalledWith(
+        'python/graph/bfs.py',
+        expect.objectContaining({ mode: 'network' }),
+      ),
+    )
+    expect(screen.getByLabelText('Node-edge graph canvas')).toBeTruthy()
+  })
 })
