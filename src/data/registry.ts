@@ -57,7 +57,22 @@ function makeSortInput(caseType: InputCaseType, size: number): number[] {
   return shuffledValues(size)
 }
 
+function medianFirstValues(size: number): number[] {
+  const values = sortedValues(size)
+  const result: number[] = []
+  const place = (low: number, high: number): void => {
+    if (low > high) return
+    const mid = Math.floor((low + high) / 2)
+    result.push(values[mid])
+    place(low, mid - 1)
+    place(mid + 1, high)
+  }
+  place(0, values.length - 1)
+  return result
+}
+
 function makeQuickSortInput(caseType: InputCaseType, size: number): number[] {
+  if (caseType === 'best') return medianFirstValues(size)
   if (caseType === 'worst') return sortedValues(size)
   return shuffledValues(size)
 }
@@ -255,28 +270,6 @@ export const ALGORITHMS: AlgorithmMeta<unknown>[] = [
       'return quick_sort(left) + [pivot] + quick_sort(right)',
     ],
     generateInput: makeQuickSortInput,
-  },
-  {
-    id: 'counting-sort',
-    name: 'Counting Sort',
-    category: 'sorting',
-    pyPath: 'python/sorting/counting_sort.py',
-    timeComplexity: {
-      best: 'O(n + k)',
-      average: 'O(n + k)',
-      worst: 'O(n + k)',
-    },
-    spaceComplexity: 'O(k)',
-    lectureNote:
-      'Counts occurrences of each value, then rebuilds the array in order.',
-    pseudocode: [
-      'counts = array of zeros up to max(a)',
-      'for value in a: counts[value] += 1',
-      'for value in 0..max(a):',
-      '  append value counts[value] times',
-      'return result',
-    ],
-    generateInput: makeSortInput,
   },
   {
     id: 'tim-sort',
