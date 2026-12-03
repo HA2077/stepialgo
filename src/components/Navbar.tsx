@@ -115,13 +115,21 @@ export function Navbar({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onViewChange(item.id)}
-                className={`border-b-2 pb-0.5 pt-1 text-xs font-medium transition-colors duration-150 sm:text-sm ${focusRing} ${
+                className={`inline-flex items-center gap-1.5 border-b-2 pb-0.5 pt-1 text-xs font-medium transition-colors duration-150 sm:text-sm ${focusRing} ${
                   selected
                     ? 'border-emerald-700 text-stone-950 dark:border-emerald-400 dark:text-stone-50'
                     : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
                 }`}
               >
                 {item.label}
+                {item.id === 'race' ? (
+                  <span
+                    aria-hidden="true"
+                    className="rounded border border-amber-500/60 bg-amber-50 px-1 py-0.5 font-mono text-[8px] uppercase leading-none tracking-[0.12em] text-amber-700 dark:border-amber-400/50 dark:bg-amber-400/10 dark:text-amber-300"
+                  >
+                    Beta
+                  </span>
+                ) : null}
               </button>
             )
           })}

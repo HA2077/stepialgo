@@ -33,6 +33,7 @@ describe('Navbar', () => {
       />,
     )
 
+    expect(screen.getByText('Beta')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Race Mode' }))
     expect(onViewChange).toHaveBeenCalledWith('race')
 

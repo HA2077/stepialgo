@@ -37,7 +37,7 @@ When using AI coding agents or opening pull requests, follow these strict rules:
 * **Backtracking:** N-Queens Problem ($N = 4$ to $8$)
 
 ### B. Extended Algorithms (Milestone 2 — Must Have)
-* **Sorting (Standard):** Quick Sort, Counting Sort, Tim Sort
+* **Sorting (Standard):** Quick Sort, Tim Sort
 * **Pathfinding:** A\* Search (Manhattan / Euclidean heuristics)
 
 ### C. Esoteric & Meme Sorting Lab (Milestone 3 — Fun Tab)
@@ -56,7 +56,7 @@ When using AI coding agents or opening pull requests, follow these strict rules:
 ## 4. Core Features
 
 1. **4 Interactive Visualizers:**
-   * **Bars View (Sorting & Esoteric):** Animated bars with color-coded semantic states (`compare`, `swap`, `active`, `sorted`) plus an auxiliary array row for Merge and Counting Sort.
+   * **Bars View (Sorting & Esoteric):** Animated bars with color-coded semantic states (`compare`, `swap`, `active`, `sorted`) plus an auxiliary array row for Merge Sort.
    * **Cells View (Searching):** Indexed array blocks highlighting active probe, eliminated bounds, and search window (`low..high` for Binary and Exponential Search).
    * **Dual Graph View (Grid + Node-Edge Toggle):**
      * *2D Grid Mode:* Click and drag to draw walls, place weighted terrain ($w > 1$), drag start/end nodes, or generate 1-click **Recursive Division Mazes** and **Weighted Terrain** presets.
@@ -124,7 +124,7 @@ export interface Step<State> {
 
 export interface SortState {
   array: number[];
-  auxiliary?: number[];                                 // optional second row (Merge / Counting Sort)
+  auxiliary?: number[];                                 // optional second row (Merge Sort)
 }
 ```
 
@@ -168,7 +168,7 @@ stepialgo/
 │       └── deploy.yml           # Added in Milestone 4 to deploy dist/ to GitHub Pages
 ├── public/
 │   └── python/                  # Pure Python 3 algorithm implementations (bundled into dist/)
-│       ├── sorting/             # bubble_sort.py, insertion_sort.py, merge_sort.py, selection_sort.py, quick_sort.py, counting_sort.py, tim_sort.py
+│       ├── sorting/             # bubble_sort.py, insertion_sort.py, merge_sort.py, selection_sort.py, quick_sort.py, tim_sort.py
 │       ├── esoteric/            # bogo_sort.py, stalin_sort.py, communism_sort.py, capitalism_sort.py
 │       ├── searching/           # linear_search.py, binary_search.py, exponential_search.py
 │       ├── graph/               # bfs.py, dfs.py, dijkstra.py, astar.py

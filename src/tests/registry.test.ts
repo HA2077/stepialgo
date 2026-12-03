@@ -41,7 +41,7 @@ describe('algorithm registry', () => {
 
   it('filters algorithms by category', () => {
     const expectedCounts: Record<AlgorithmCategory, number> = {
-      sorting: 7,
+      sorting: 6,
       searching: 3,
       graph: 4,
       backtracking: 1,
@@ -92,6 +92,11 @@ describe('algorithm registry', () => {
     )
     expect(sortBest).toEqual([1, 2, 3, 4, 5])
     expect(sortWorst).toEqual([5, 4, 3, 2, 1])
+
+    const quickBest = requireAlgorithm('quick-sort').generateInput('best', 7)
+    const quickWorst = requireAlgorithm('quick-sort').generateInput('worst', 7)
+    expect(quickBest).toEqual([4, 2, 1, 3, 6, 5, 7])
+    expect(quickWorst).toEqual([1, 2, 3, 4, 5, 6, 7])
 
     const searchBest = requireAlgorithm('binary-search').generateInput(
       'best',
