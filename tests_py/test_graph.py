@@ -7,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GRAPH_DIR = ROOT / "public" / "python" / "graph"
-ALGORITHMS = ["bfs", "dfs", "dijkstra"]
+ALGORITHMS = ["bfs", "dfs", "dijkstra", "astar"]
 ROLES = {
     "active",
     "compare",
@@ -92,6 +92,27 @@ def grid_graph():
         {"from": 7, "to": 8, "weight": 1},
     ]
     return {"nodes": nodes, "edges": edges, "start": 0, "end": 8, "directed": False}
+
+
+def open_grid(rows=5, cols=5):
+    nodes = [
+        {"id": index, "x": index % cols, "y": index // cols}
+        for index in range(rows * cols)
+    ]
+    edges = []
+    for index in range(rows * cols):
+        row, col = divmod(index, cols)
+        if col + 1 < cols:
+            edges.append({"from": index, "to": index + 1, "weight": 1})
+        if row + 1 < rows:
+            edges.append({"from": index, "to": index + cols, "weight": 1})
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "start": 0,
+        "end": rows * cols - 1,
+        "directed": False,
+    }
 
 
 @pytest.fixture(scope="module", params=ALGORITHMS)
@@ -269,3 +290,31 @@ def test_missing_start_node_returns_a_single_step(name):
 
     assert len(steps) == 1
     assert "not part of the graph" in steps[0]["note"]
+
+
+def test_astar_matches_dijkstra_cost_and_visits_fewer_on_open_grid():
+    data = open_grid()
+    astar_steps = load("astar").run(data)
+    dijkstra_steps = load("dijkstra").run(data)
+    end = data["end"]
+
+    astar_cost = astar_steps[-1]["state"]["distances"][end]
+    dijkstra_cost = dijkstra_steps[-1]["state"]["distances"][end]
+    assert astar_cost == dijkstra_cost
+
+    astar_visited = astar_steps[-1]["counters"]["visited"]
+    dijkstra_visited = dijkstra_steps[-1]["counters"]["visited"]
+    assert astar_visited <= dijkstra_visited
+
+    path = astar_steps[-1]["highlights"]["path"]
+    assert path[0] == data["start"]
+    assert path[-1] == end
+
+
+@pytest.mark.parametrize("mode", ["grid", "network"])
+def test_astar_heuristic_mode_keeps_optimal_cost(mode):
+    data = {**open_grid(4, 4), "mode": mode}
+    steps = load("astar").run(data)
+
+    assert mode in steps[0]["note"]
+    assert steps[-1]["state"]["distances"][data["end"]] == 6
