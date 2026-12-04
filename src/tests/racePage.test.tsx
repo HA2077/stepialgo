@@ -69,6 +69,11 @@ describe('RacePage', () => {
     expect(screen.queryByLabelText('Custom input')).toBeNull()
     expect(screen.queryByLabelText('Target')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Apply custom race input' })).toBeNull()
+
+    const bars = screen.getAllByRole('img', { name: /Array values/ })
+    expect(bars).toHaveLength(2)
+    expect(bars[0].closest('.trace-grid')?.className).toContain('items-stretch')
+    expect(bars[0].parentElement?.parentElement?.className).toContain('h-full')
   })
 
   it('does not offer graph races', async () => {

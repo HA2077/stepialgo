@@ -21,6 +21,7 @@ import type { NetworkEndpoint, NetworkPreset } from '../utils/networkGraph'
 interface NetworkViewProps {
   graph: GraphInput
   step?: Step<GraphState>
+  readOnly?: boolean
   onGraphChange?: (graph: GraphInput) => void
 }
 
@@ -85,7 +86,12 @@ function pointFrom(
   }
 }
 
-export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
+export function NetworkView({
+  graph,
+  step,
+  readOnly = false,
+  onGraphChange,
+}: NetworkViewProps) {
   const [tool, setTool] = useState<NetworkTool>('select')
   const [pending, setPending] = useState<number | null>(null)
   const dragRef = useRef<number | null>(null)
@@ -102,7 +108,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
     }
   }, [])
 
-  const interactive = typeof onGraphChange === 'function'
+  const interactive = typeof onGraphChange === 'function' && !readOnly
   const highlights = step?.highlights ?? {}
   const sets = new Map<HighlightRole, Set<number>>(
     ROLE_ORDER.map((role) => [role, new Set(highlights[role] ?? [])]),
@@ -124,7 +130,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
   }
 
   const connect = (id: number) => {
-    if (!onGraphChange) return
+    if (!interactive || !onGraphChange) return
     if (pending === null) {
       setPending(id)
       return
@@ -134,7 +140,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
   }
 
   const handleNodeClick = (id: number, shiftKey: boolean) => {
-    if (!onGraphChange) return
+    if (!interactive || !onGraphChange) return
     if (shiftKey || tool === 'connect') {
       connect(id)
       return
@@ -146,21 +152,21 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
   }
 
   const handleCanvasClick = (event: ReactMouseEvent<SVGRectElement>) => {
-    if (!onGraphChange || tool !== 'select') return
+    if (!interactive || !onGraphChange || tool !== 'select') return
     const { x, y } = pointFrom(event, event.currentTarget)
     onGraphChange(addNetworkNode(graph, x, y))
   }
 
   const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (dragRef.current === null || !onGraphChange) return
+    if (dragRef.current === null || !interactive || !onGraphChange) return
     const { x, y } = pointFrom(event, event.currentTarget)
     onGraphChange(moveNetworkNode(graph, dragRef.current, x, y))
   }
 
   return (
-    <div className="w-full">
-      {interactive ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="flex h-full min-h-0 w-full flex-col">
+      {typeof onGraphChange === 'function' ? (
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
           <div role="group" aria-label="Network tool" className="flex flex-wrap gap-1">
           {TOOLS.map((item) => (
             <button
@@ -194,7 +200,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
               key={preset.id}
               type="button"
               aria-label={`${preset.label} preset`}
-              disabled={!interactive}
+              disabled={!onGraphChange}
               onClick={() => {
                 onGraphChange?.(networkPreset(preset.id))
                 setPending(null)
@@ -210,7 +216,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
         <button
           type="button"
           aria-label="Clear network"
-          disabled={!interactive}
+          disabled={!onGraphChange}
           onClick={() => {
             onGraphChange?.(emptyNetworkGraph())
             setPending(null)
@@ -226,7 +232,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
       <svg
         aria-label="Node-edge graph canvas"
         viewBox={`0 0 ${NETWORK_WIDTH} ${NETWORK_HEIGHT}`}
-        className="h-[420px] w-full rounded-md border border-stone-200 bg-stone-50 dark:border-stone-700 dark:bg-stone-950/40"
+        className="min-h-0 w-full flex-1 rounded-md border border-stone-300 bg-stone-50 dark:border-stone-600 dark:bg-stone-950/40"
         onPointerMove={handlePointerMove}
       >
         <rect

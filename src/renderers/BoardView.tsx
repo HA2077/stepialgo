@@ -80,13 +80,14 @@ export function BoardView({ step, n }: BoardViewProps) {
   const size = step?.state.n ?? n ?? 0
   const queens = step?.state.queens ?? []
   const containerRef = useRef<HTMLDivElement>(null)
-  const [room, setRoom] = useState(0)
+  const [room, setRoom] = useState({ width: 0, height: 0 })
 
   useLayoutEffect(() => {
     const element = containerRef.current
     if (!element) return
 
-    const measure = () => setRoom(element.clientWidth)
+    const measure = () =>
+      setRoom({ width: element.clientWidth, height: element.clientHeight })
     measure()
 
     if (typeof ResizeObserver === 'undefined') return
@@ -109,8 +110,9 @@ export function BoardView({ step, n }: BoardViewProps) {
   const solved = toSet(step?.highlights.path)
   const settled = solved.size === size
 
-  const available = room - INSET * 2 - GAP * (size - 1)
-  const square = room > 0 ? Math.max(MIN_SQUARE, Math.floor(available / size)) : 0
+  const spacing = INSET * 2 + GAP * (size - 1)
+  const available = Math.min(room.width, room.height) - spacing
+  const square = room.width > 0 ? Math.max(MIN_SQUARE, Math.floor(available / size)) : 0
 
   const cells = Array.from({ length: size * size }, (_, index) => {
     const row = Math.floor(index / size)
@@ -147,7 +149,7 @@ export function BoardView({ step, n }: BoardViewProps) {
   const placed = queens.filter((col) => col >= 0).length
 
   return (
-    <section className="flex w-full min-w-0 flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm dark:border-stone-800 dark:bg-stone-900">
+    <section className="flex h-full min-h-0 w-full min-w-0 flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm dark:border-stone-800 dark:bg-stone-900">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
           {size} × {size} board
@@ -157,7 +159,7 @@ export function BoardView({ step, n }: BoardViewProps) {
         </p>
       </div>
 
-      <div ref={containerRef} className="min-w-0 overflow-x-auto">
+      <div ref={containerRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
         <div
           role="group"
           aria-label="N-Queens board"

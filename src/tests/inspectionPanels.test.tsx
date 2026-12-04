@@ -137,4 +137,20 @@ describe('PseudocodePanel', () => {
 
     expect(screen.getByText('bubble_sort.py')).toBeDefined()
   })
+
+  it('keeps Complexity unsqueezed and scrolls only the source list', () => {
+    const complexity = render(<ComplexityPanel algorithm={algorithm} />)
+    expect(complexity.container.querySelector('section')?.className).toContain(
+      'shrink-0',
+    )
+    cleanup()
+
+    render(<PseudocodePanel sourceCode={SOURCE} pyPath={algorithm.pyPath} />)
+    const list = screen.getByLabelText('Python source')
+    expect(list.className).toContain('max-h-[min(36vh,280px)]')
+    expect(list.className).toContain('overflow-auto')
+    expect(screen.getByLabelText('Pseudocode').className).toContain(
+      'shrink-0',
+    )
+  })
 })

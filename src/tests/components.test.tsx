@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AlgorithmPicker } from '../components/AlgorithmPicker'
 import { InputControls } from '../components/InputControls'
 import { Navbar } from '../components/Navbar'
 import { PlaybackBar } from '../components/PlaybackBar'
@@ -34,6 +33,8 @@ describe('Navbar', () => {
     )
 
     expect(screen.getByText('Beta')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    expect(onViewChange).toHaveBeenCalledWith('home')
     fireEvent.click(screen.getByRole('button', { name: 'Race Mode' }))
     expect(onViewChange).toHaveBeenCalledWith('race')
 
@@ -43,43 +44,6 @@ describe('Navbar', () => {
     expect(onToggleTheme).toHaveBeenCalledTimes(1)
 
     expect(screen.getByRole('status').textContent).toMatch(/Python/)
-  })
-})
-
-describe('AlgorithmPicker', () => {
-  it('drives category and algorithm selection from the registry', () => {
-    const onCategoryChange = vi.fn()
-    const onAlgorithmChange = vi.fn()
-
-    render(
-      <AlgorithmPicker
-        category="sorting"
-        algorithmId="bubble-sort"
-        onCategoryChange={onCategoryChange}
-        onAlgorithmChange={onAlgorithmChange}
-      />,
-    )
-
-    expect(
-      screen.getByRole('button', { name: /Bubble Sort/ }).getAttribute(
-        'aria-pressed',
-      ),
-    ).toBe('true')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Searching' }))
-    expect(onCategoryChange).toHaveBeenCalledWith('searching')
-
-    cleanup()
-    render(
-      <AlgorithmPicker
-        category="searching"
-        algorithmId="binary-search"
-        onCategoryChange={onCategoryChange}
-        onAlgorithmChange={onAlgorithmChange}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: /Linear Search/ }))
-    expect(onAlgorithmChange).toHaveBeenCalledWith('linear-search')
   })
 })
 

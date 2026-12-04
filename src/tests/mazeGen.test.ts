@@ -4,6 +4,7 @@ import { cellPosition, createGrid } from '../utils/gridToGraphAdapter'
 import {
   clearMaze,
   generateMaze,
+  generateRandomScatter,
   generateWeightedTerrain,
 } from '../utils/mazeGen'
 
@@ -113,6 +114,19 @@ describe('generateMaze', () => {
     expect(maze.weights[maze.start]).toBe(1)
     expect(maze.weights[maze.end]).toBe(1)
     expect(reaches(maze)).toBe(true)
+  })
+})
+
+describe('generateRandomScatter', () => {
+  it('scatters walls while guaranteeing a path for every seed', () => {
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const scatter = generateRandomScatter(createGrid(12, 18), seeded(seed))
+
+      expect(scatter.weights.some((weight) => weight === -1)).toBe(true)
+      expect(scatter.weights[scatter.start]).toBe(1)
+      expect(scatter.weights[scatter.end]).toBe(1)
+      expect(reaches(scatter)).toBe(true)
+    }
   })
 })
 

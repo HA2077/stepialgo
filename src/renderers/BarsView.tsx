@@ -61,11 +61,11 @@ export function BarsView({ step }: BarsViewProps) {
   const slotCount = Math.max(array.length, auxiliary?.length ?? 0)
 
   return (
-    <div className="w-full">
+    <div className="flex h-full min-h-0 w-full flex-col">
       <div
         role="img"
         aria-label={`Array values: ${array.join(', ')}`}
-        className="flex h-56 items-end gap-0.5 sm:gap-1"
+        className="flex min-h-0 flex-1 items-end gap-0.5 sm:gap-1"
       >
         {array.map((value, index) => (
           <div
@@ -97,7 +97,7 @@ export function BarsView({ step }: BarsViewProps) {
           <div
             role="img"
             aria-label={`Auxiliary values: ${auxiliary.join(', ')}`}
-            className="mt-2 flex h-20 items-end gap-0.5 sm:gap-1"
+            className="mt-2 flex h-16 shrink-0 items-end gap-0.5 sm:gap-1"
           >
             {Array.from({ length: slotCount }, (_, index) => {
               const value = auxiliary[index]

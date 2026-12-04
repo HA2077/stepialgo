@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { AlgorithmPicker } from './components/AlgorithmPicker'
 import { ComplexityPanel } from './components/ComplexityPanel'
 import { InputControls } from './components/InputControls'
 import { Navbar } from './components/Navbar'
 import type { AppView } from './components/Navbar'
+import { HomePage } from './pages/HomePage'
 import { RacePage } from './pages/RacePage'
 import { PlaybackBar } from './components/PlaybackBar'
 import { PseudocodePanel } from './components/PseudocodePanel'
@@ -38,15 +38,34 @@ import { createGrid, gridToGraph, resetGrid } from './utils/gridToGraphAdapter'
 import {
   clearMaze,
   generateMaze,
+  generateRandomScatter,
   generateWeightedTerrain,
 } from './utils/mazeGen'
 
 const DEFAULT_SIZE = 12
 
+const CATEGORY_PILLS: { id: AlgorithmCategory; label: string }[] = [
+  { id: 'sorting', label: 'Sorting' },
+  { id: 'searching', label: 'Searching' },
+  { id: 'graph', label: 'Graph' },
+  { id: 'backtracking', label: 'Backtracking' },
+  { id: 'esoteric', label: 'Esoteric' },
+]
+
 type Theme = 'light' | 'dark'
 type GraphMode = 'grid' | 'network'
+type GraphWorkMode = 'maze' | 'builder'
 
 let themeFadeTimer: number | undefined
+let transitionTimer: number | undefined
+
+const TRANSITION_MS = 180
+
+function transitionDelay(): number {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ? 1
+    : TRANSITION_MS
+}
 
 function pad(value: number): string {
   return String(value).padStart(2, '0')
@@ -54,9 +73,18 @@ function pad(value: number): string {
 
 function App() {
   const [theme, setTheme] = useState<Theme>('dark')
-  const [view, setView] = useState<AppView>('visualizer')
-  const [category, setCategory] = useState<AlgorithmCategory>('sorting')
-  const [algorithmId, setAlgorithmId] = useState('bubble-sort')
+  const [view, setView] = useState<AppView>('home')
+  const [category, setCategory] = useState<AlgorithmCategory | null>(null)
+  const [algorithmId, setAlgorithmId] = useState('')
+  const [activeAlgorithmId, setActiveAlgorithmId] = useState<string | null>(
+    null,
+  )
+  const [renderedAlgorithmId, setRenderedAlgorithmId] = useState<string | null>(
+    null,
+  )
+  const [leavingView, setLeavingView] = useState<
+    'scroll' | 'workspace' | null
+  >(null)
   const [steps, setSteps] = useState<Step<unknown>[]>([])
   const [sourceCode, setSourceCode] = useState('')
   const [loading, setLoading] = useState(false)
@@ -71,12 +99,14 @@ function App() {
   const [searchTarget, setSearchTarget] = useState<number | null>(null)
   const [grid, setGrid] = useState<GridConfig>(() => createGrid(8, 12))
   const [graphMode, setGraphMode] = useState<GraphMode>('grid')
+  const [graphWorkMode, setGraphWorkMode] = useState<GraphWorkMode>('maze')
   const [networkGraph, setNetworkGraph] = useState<GraphInput>(() =>
     networkPreset('dijkstra'),
   )
   const [boardSize, setBoardSize] = useState(4)
 
-  const algorithm = getAlgorithmById(algorithmId)
+  const algorithm = getAlgorithmById(renderedAlgorithmId ?? '')
+  const runAlgorithm = getAlgorithmById(activeAlgorithmId ?? '')
 
   useEffect(() => {
     const dark = theme === 'dark'
@@ -89,7 +119,8 @@ function App() {
   }, [theme])
 
   useEffect(() => {
-    if (!algorithm) return
+    if (!runAlgorithm) return
+    if (runAlgorithm.category === 'graph' && graphWorkMode === 'builder') return
 
     let cancelled = false
     // oxlint-disable-next-line react/set-state-in-effect -- the run starts from the Pyodide worker, not an event
@@ -99,25 +130,25 @@ function App() {
     setSourceCode('')
 
     const input =
-      algorithm.category === 'graph'
+      runAlgorithm.category === 'graph'
         ? graphMode === 'network'
           ? { ...networkGraph, mode: 'network' }
           : gridToGraph(grid)
-        : algorithm.category === 'backtracking'
+        : runAlgorithm.category === 'backtracking'
           ? { n: boardSize }
           : customValues
-            ? algorithm.category === 'searching'
+            ? runAlgorithm.category === 'searching'
               ? { array: customValues, target: customTarget ?? customValues[0] }
               : customValues
-            : algorithm.generateInput(caseType, size)
+            : runAlgorithm.generateInput(caseType, size)
 
     setSearchTarget(
-      isSearchInput(input) && algorithm.category === 'searching'
+      isSearchInput(input) && runAlgorithm.category === 'searching'
         ? input.target
         : null,
     )
 
-    runPythonAlgorithm(algorithm.pyPath, input)
+    runPythonAlgorithm(runAlgorithm.pyPath, input)
       .then((result) => {
         if (cancelled) return
         setSteps(result.steps)
@@ -136,7 +167,7 @@ function App() {
       cancelled = true
     }
   }, [
-    algorithm,
+    runAlgorithm,
     caseType,
     size,
     customValues,
@@ -144,6 +175,7 @@ function App() {
     runToken,
     grid,
     graphMode,
+    graphWorkMode,
     networkGraph,
     boardSize,
   ])
@@ -156,11 +188,12 @@ function App() {
       isSearchState(currentStep.state) &&
       typeof searchTarget === 'number'
     : false
+  const graphBuilder = algorithm?.category === 'graph' && graphWorkMode === 'builder'
   const showGraph = currentStep
     ? algorithm?.category === 'graph' && isGraphState(currentStep.state)
     : false
-  const showGrid = showGraph && graphMode === 'grid'
-  const showNetwork = showGraph && graphMode === 'network'
+  const showGrid = graphMode === 'grid' && (showGraph || graphBuilder)
+  const showNetwork = graphMode === 'network' && (showGraph || graphBuilder)
   const showBoard = currentStep
     ? algorithm?.category === 'backtracking' && isQueensState(currentStep.state)
     : false
@@ -220,24 +253,87 @@ function App() {
     setGrid((current) => generateMaze(clearMaze(current)))
   }
 
+  function scatterGrid() {
+    setGrid((current) => generateRandomScatter(clearMaze(current)))
+  }
+
   function terrainGrid() {
     setGrid((current) => generateWeightedTerrain(current))
   }
 
-  function clearGrid() {
-    setGrid((current) => clearMaze(current))
-    setRunToken((token) => token + 1)
+  function enterBuilder() {
+    setGraphWorkMode('builder')
+    setSteps([])
+    setSourceCode('')
+    setError(null)
+    setLoading(false)
+    player.reset()
   }
 
-  function changeCategory(nextCategory: AlgorithmCategory) {
+  function submitGraph() {
+    setGraphWorkMode('maze')
+    player.reset()
+  }
+
+  function clearGrid() {
+    setGrid((current) => clearMaze(current))
+    setNetworkGraph(emptyNetworkGraph())
+    if (graphWorkMode === 'maze') setRunToken((token) => token + 1)
+  }
+
+  function scrollToSection(target: AppView) {
+    document
+      .getElementById(target)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function beginTransition(target: 'scroll' | 'workspace') {
+    window.clearTimeout(transitionTimer)
+    setLeavingView(target === 'workspace' ? 'scroll' : 'workspace')
+    transitionTimer = window.setTimeout(
+      () => setLeavingView(null),
+      transitionDelay(),
+    )
+  }
+
+  function openCategory(nextCategory: AlgorithmCategory) {
     setCategory(nextCategory)
-    const nextAlgorithms = getAlgorithmsByCategory(nextCategory)
-    if (nextAlgorithms.some((entry) => entry.id === algorithmId)) return
-    setAlgorithmId(nextAlgorithms[0]?.id ?? '')
+    const first = getAlgorithmsByCategory(nextCategory)[0]?.id ?? ''
+    setAlgorithmId(first)
+    if (nextCategory === 'backtracking' && first) {
+      openAlgorithm(first)
+      return
+    }
+    setView('visualizer')
+    scrollToSection('visualizer')
+  }
+
+  function choosePillCategory(nextCategory: AlgorithmCategory) {
+    setCategory(nextCategory)
+    const first = getAlgorithmsByCategory(nextCategory)[0]?.id ?? ''
+    setAlgorithmId(first)
+    if (nextCategory === 'backtracking' && first) openAlgorithm(first)
+  }
+
+  function openAlgorithm(id: string) {
+    setAlgorithmId(id)
+    setActiveAlgorithmId(id)
+    setRenderedAlgorithmId(id)
+    beginTransition('workspace')
+  }
+
+  function backToPills() {
+    setActiveAlgorithmId(null)
+    setView('visualizer')
+    beginTransition('scroll')
+    window.setTimeout(() => scrollToSection('visualizer'), transitionDelay())
   }
 
   function changeView(nextView: AppView) {
+    setActiveAlgorithmId(null)
     setView(nextView)
+    beginTransition('scroll')
+    window.setTimeout(() => scrollToSection(nextView), transitionDelay())
     if (nextView === 'race') player.pause()
   }
 
@@ -265,37 +361,152 @@ function App() {
 
       <main
         id="workspace"
-        className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-5 sm:px-6 lg:px-8"
+        className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 pb-8 sm:px-6 lg:px-8"
       >
-        {view === 'visualizer' ? (
-          <div className="grid gap-4 motion-safe:animate-page-in lg:grid-cols-[248px_minmax(0,1fr)_300px] md:grid-cols-[248px_minmax(0,1fr)]">
-            <AlgorithmPicker
-              category={category}
-              algorithmId={algorithmId}
-              onCategoryChange={changeCategory}
-              onAlgorithmChange={setAlgorithmId}
+        {activeAlgorithmId === null || leavingView === 'scroll' ? (
+          <div
+            id="home"
+            className={`scroll-mt-14 ${
+              leavingView === 'scroll' ? 'motion-safe:animate-fade-out' : ''
+            }`}
+          >
+            <HomePage
+              onCategory={openCategory}
+              onRace={() => changeView('race')}
             />
+          </div>
+        ) : null}
 
-            <section
-              aria-label="Visualizer workspace"
-              className="flex min-h-[560px] flex-col overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900 md:min-h-[calc(100vh-7rem)]"
-            >
-              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 px-5 py-4 dark:border-stone-800">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
-                    {category} / trace
-                  </p>
-                  <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-stone-900 dark:text-stone-50">
-                    {algorithm ? algorithm.name : 'No algorithm selected'}
-                  </h1>
-                  {algorithm ? (
-                    <p className="mt-1 font-mono text-[10px] tabular-nums text-stone-500 dark:text-stone-400">
-                      {algorithm.timeComplexity.average} ·{' '}
-                      {algorithm.spaceComplexity}
+        {activeAlgorithmId === null || leavingView === 'scroll' ? (
+          <section
+            id="visualizer"
+            aria-label="Algorithm chooser"
+            className={`scroll-mt-14 pt-6 pb-4 ${
+              leavingView === 'scroll' ? 'motion-safe:animate-fade-out' : ''
+            }`}
+          >
+          <div
+            role="group"
+            aria-label="Algorithm category"
+            className="flex flex-wrap items-center gap-1 border-b border-stone-200 pb-3 dark:border-stone-800"
+          >
+            <span className="me-2 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+              Category
+            </span>
+            {CATEGORY_PILLS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={category === item.id}
+                onClick={() => choosePillCategory(item.id)}
+                className={`rounded-md border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                  category === item.id
+                    ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-400/10 dark:text-emerald-200'
+                    : 'border-stone-200 text-stone-600 hover:border-stone-300 dark:border-stone-700 dark:text-stone-400'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="me-1 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+              Algorithm
+            </span>
+            {category && category !== 'backtracking' ? (
+              <div role="group" aria-label="Algorithms" className="flex flex-1 flex-wrap gap-1">
+                {getAlgorithmsByCategory(category).map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    aria-pressed={algorithmId === entry.id}
+                    onClick={() => openAlgorithm(entry.id)}
+                    className={`flex flex-col items-start rounded-md border px-2.5 py-1 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                      algorithmId === entry.id
+                        ? 'border-emerald-700 bg-emerald-50 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-400/10 dark:text-emerald-200'
+                        : 'border-stone-200 text-stone-600 hover:border-stone-300 dark:border-stone-700 dark:text-stone-400'
+                    }`}
+                  >
+                    <span className="text-[11px] font-medium">{entry.name}</span>
+                    <span className="font-mono text-[9px] tabular-nums opacity-70">
+                      {entry.timeComplexity.average}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-stone-500 dark:text-stone-400">
+                {category === 'backtracking'
+                  ? 'N-Queens opens directly — no sub-algorithm to pick.'
+                  : 'Pick a category above to see its algorithms.'}
+              </p>
+            )}
+          </div>
+          </section>
+        ) : null}
+
+        {activeAlgorithmId !== null || leavingView === 'workspace' ? (
+          <div
+            aria-label="Visualizer workspace"
+            className={`flex min-h-[calc(100vh-3.5rem)] flex-col gap-3 py-3 lg:h-[calc(100vh-3.5rem)] lg:overflow-hidden ${
+              leavingView === 'workspace'
+                ? 'motion-safe:animate-fade-out'
+                : 'motion-safe:animate-trace-in'
+            }`}
+          >
+            <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px]">
+            <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-4 py-2.5 dark:border-stone-800">
+                <div className="flex min-w-0 items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={backToPills}
+                    className="shrink-0 rounded-md border border-stone-200 px-2 py-1 font-mono text-[10px] text-stone-600 transition-colors duration-150 hover:border-emerald-700 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-stone-700 dark:text-stone-300 dark:hover:border-emerald-400 dark:hover:text-emerald-300"
+                  >
+                    ← Back
+                  </button>
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                      {category ?? 'visualizer'} / trace
                     </p>
-                  ) : null}
+                    <h1 className="truncate text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-50">
+                      {algorithm ? algorithm.name : 'No algorithm selected'}
+                    </h1>
+                    {algorithm ? (
+                      <p className="font-mono text-[10px] tabular-nums text-stone-500 dark:text-stone-400">
+                        {algorithm.timeComplexity.average} ·{' '}
+                        {algorithm.spaceComplexity}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {category === 'graph' ? (
+                    <div
+                      role="group"
+                      aria-label="Graph work mode"
+                      className="flex items-center gap-0.5 rounded-lg bg-stone-100 p-0.5 dark:bg-stone-800"
+                    >
+                      {(['maze', 'builder'] as GraphWorkMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={graphWorkMode === mode}
+                          onClick={() =>
+                            mode === 'builder' ? enterBuilder() : submitGraph()
+                          }
+                          className={`rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                            graphWorkMode === mode
+                              ? 'bg-white text-emerald-700 dark:bg-stone-950 dark:text-emerald-300'
+                              : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                          }`}
+                        >
+                          {mode === 'maze' ? 'Maze Mode' : 'Builder Mode'}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   {category === 'graph' ? (
                     <div
                       role="group"
@@ -329,7 +540,31 @@ function App() {
                 </div>
               </header>
 
-              {category === 'sorting' || category === 'searching' ? (
+              {category === 'graph' && graphWorkMode === 'builder' ? (
+                <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-2 dark:border-stone-800">
+                  <button
+                    type="button"
+                    onClick={submitGraph}
+                    className="rounded-md bg-emerald-700 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:bg-emerald-400 dark:text-stone-950 dark:hover:bg-emerald-300"
+                  >
+                    Submit Grid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearGrid}
+                    className="rounded-md border border-stone-200 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-stone-600 transition-colors hover:border-rose-600 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-stone-700 dark:text-stone-300 dark:hover:border-rose-400 dark:hover:text-rose-400"
+                  >
+                    Clear Grid
+                  </button>
+                  <span className="ms-auto font-mono text-[10px] uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                    Python runs on submit
+                  </span>
+                </div>
+              ) : null}
+
+              {category === 'sorting' ||
+              category === 'searching' ||
+              category === 'esoteric' ? (
                 <InputControls
                   caseType={caseType}
                   size={size}
@@ -346,7 +581,7 @@ function App() {
               ) : null}
 
               {category === 'backtracking' ? (
-                <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-2.5 dark:border-stone-800">
+                <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-2 dark:border-stone-800">
                   <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
                     Board
                   </span>
@@ -378,7 +613,7 @@ function App() {
                 </div>
               ) : null}
 
-              <div className="trace-grid relative flex flex-1 items-center justify-center p-6 sm:p-10">
+              <div className="trace-grid relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 sm:p-6">
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l border-t border-stone-300 dark:border-stone-700"
@@ -428,23 +663,23 @@ function App() {
                       yet.
                     </p>
                   </div>
-                ) : currentStep ? (
+                ) : currentStep || graphBuilder ? (
                   <div
                     key={`${algorithmId}-trace`}
-                    className={`w-full motion-safe:animate-trace-in ${
+                    className={`flex h-full min-h-0 w-full flex-col motion-safe:animate-trace-in ${
                       showBars || showCells || showGrid || showNetwork || showBoard
-                        ? 'max-w-5xl'
+                        ? ''
                         : 'max-w-2xl'
                     }`}
                     aria-live="polite"
                   >
                     {showBars ? (
-                      <div className="mb-6">
+                      <div className="min-h-0 flex-1 overflow-hidden">
                         <BarsView step={currentStep as Step<SortState>} />
                       </div>
                     ) : null}
                     {showCells ? (
-                      <div className="mb-6">
+                      <div className="min-h-0 flex-1 overflow-hidden">
                         <CellsView
                           step={currentStep as Step<number[]>}
                           target={searchTarget as number}
@@ -452,12 +687,14 @@ function App() {
                       </div>
                     ) : null}
                     {showGrid ? (
-                      <div className="mb-6">
+                      <div className="min-h-0 flex-1 overflow-hidden">
                         <GridView
                           grid={grid}
                           step={currentStep as Step<GraphState>}
+                          readOnly={graphWorkMode === 'maze'}
                           onGridChange={changeGrid}
                           onGenerateMaze={mazeGrid}
+                          onGenerateScatter={scatterGrid}
                           onGenerateTerrain={terrainGrid}
                           onClear={clearGrid}
                           onGridSizeChange={changeGridSize}
@@ -465,16 +702,17 @@ function App() {
                       </div>
                     ) : null}
                     {showNetwork ? (
-                      <div className="mb-6">
+                      <div className="min-h-0 flex-1 overflow-hidden">
                         <NetworkView
                           graph={networkGraph}
                           step={currentStep as Step<GraphState>}
+                          readOnly={graphWorkMode === 'maze'}
                           onGraphChange={setNetworkGraph}
                         />
                       </div>
                     ) : null}
                     {showBoard ? (
-                      <div className="mb-6">
+                      <div className="min-h-0 flex-1 overflow-hidden">
                         <BoardView
                           step={currentStep as Step<QueensState>}
                           n={boardSize}
@@ -482,48 +720,26 @@ function App() {
                       </div>
                     ) : null}
 
-                    <div className="flex items-end justify-between border-b border-stone-200 pb-3 dark:border-stone-800">
-                      <div className="flex items-end gap-3">
-                        <span className="font-mono text-5xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">
-                          {pad(player.currentIndex + 1)}
-                        </span>
-                        <span className="pb-1 font-mono text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
-                          / {pad(steps.length)}
-                        </span>
-                      </div>
-                      <span className="pb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
-                        Step readout
-                      </span>
-                    </div>
-
-                    <p className="mt-4 text-base leading-relaxed text-stone-700 dark:text-stone-300">
-                      {currentStep.note || 'Ready.'}
-                    </p>
-
-                    <dl className="mt-6 grid grid-cols-3 divide-x divide-stone-200 border-y border-stone-200 py-3 dark:divide-stone-800 dark:border-stone-800">
-                      {[
-                        ['Comparisons', currentStep.counters.comparisons],
-                        ['Writes', currentStep.counters.writes],
-                        ['Visited', currentStep.counters.visited],
-                      ].map(([label, value], index) => (
-                        <div
-                          key={label}
-                          className={`px-4 ${index === 0 ? 'pl-0' : ''}`}
-                        >
-                          <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-stone-500 dark:text-stone-400">
-                            {label}
-                          </dt>
-                          <dd className="mt-1 font-mono text-lg tabular-nums text-stone-900 dark:text-stone-100">
-                            {value}
-                          </dd>
+                    {currentStep ? (
+                      <>
+                        <div className="mt-3 flex shrink-0 items-end justify-between border-b border-stone-200 pb-2 dark:border-stone-800">
+                          <div className="flex items-end gap-3">
+                            <span className="font-mono text-3xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">
+                              {pad(player.currentIndex + 1)}
+                            </span>
+                            <span className="pb-0.5 font-mono text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
+                              / {pad(steps.length)}
+                            </span>
+                          </div>
+                          <span className="pb-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                            Step readout
+                          </span>
                         </div>
-                      ))}
-                    </dl>
 
-                    {algorithm ? (
-                      <p className="mt-4 truncate font-mono text-[10px] text-stone-500 dark:text-stone-400">
-                        {algorithm.pyPath}
-                      </p>
+                        <p className="mt-2 shrink-0 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                          {currentStep.note || 'Ready.'}
+                        </p>
+                      </>
                     ) : null}
                   </div>
                 ) : (
@@ -535,13 +751,15 @@ function App() {
                       No trace
                     </p>
                     <p className="text-sm text-stone-500 dark:text-stone-400">
-                      Select an algorithm to record a trace.
+                      {category
+                        ? 'Select an algorithm to record a trace.'
+                        : 'Choose a category above to start a trace.'}
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="border-t border-stone-200 px-4 py-3 dark:border-stone-800">
+              <div className="shrink-0 border-t border-stone-200 px-4 py-2 dark:border-stone-800">
                 <PlaybackBar
                   currentIndex={player.currentIndex}
                   totalSteps={steps.length}
@@ -554,18 +772,15 @@ function App() {
                   onSeek={player.seekTo}
                   onSpeedChange={player.setSpeed}
                 />
-              </div>
-            </section>
+            </div>
+          </div>
 
-            <aside
-              aria-label="Inspection panels"
-              className="flex min-w-0 flex-col gap-4 md:col-span-2 lg:col-span-1"
-            >
+            <div className="flex min-h-0 min-w-0 flex-col gap-3">
               <ComplexityPanel
                 algorithm={algorithm}
                 stepCount={steps.length}
                 counters={currentStep?.counters}
-                category={category}
+                category={category ?? undefined}
               />
               <PseudocodePanel
                 sourceCode={sourceCode}
@@ -573,16 +788,22 @@ function App() {
                 pseudoLine={currentStep?.pseudoLine}
                 pyPath={algorithm?.pyPath}
               />
-
-              <div className="hidden items-center justify-center gap-1.5 border-t border-stone-200 pt-3 font-mono text-[9px] uppercase tracking-[0.2em] text-stone-400 md:flex dark:border-stone-800 dark:text-stone-600">
-                <span aria-hidden="true" className="inline-block size-1 rounded-full bg-emerald-500/60" />
-                live inspection
-              </div>
-            </aside>
+            </div>
+            </div>
           </div>
-        ) : (
-          <RacePage />
-        )}
+          ) : null}
+
+        {activeAlgorithmId === null || leavingView === 'scroll' ? (
+          <section
+            id="race"
+            aria-label="Race workspace"
+            className={`scroll-mt-14 pt-6 pb-4 ${
+              leavingView === 'scroll' ? 'motion-safe:animate-fade-out' : ''
+            }`}
+          >
+            <RacePage />
+          </section>
+        ) : null}
       </main>
     </div>
   )

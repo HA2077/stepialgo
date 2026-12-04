@@ -126,7 +126,7 @@ export function ComplexityPanel({
   return (
     <section
       aria-label="Complexity"
-      className="group/panel relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-stone-800 dark:bg-stone-900"
+      className="group/panel relative flex min-h-0 shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-stone-200 bg-white p-3 shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-stone-800 dark:bg-stone-900"
     >
       <span
         aria-hidden="true"
@@ -155,7 +155,7 @@ export function ComplexityPanel({
         ) : null}
       </header>
 
-      <dl className="space-y-2.5">
+      <dl className="space-y-1.5">
         {rows.map((row) => (
           <div key={row.key} className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3">
             <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-stone-500 dark:text-stone-500">
@@ -186,7 +186,7 @@ export function ComplexityPanel({
         ))}
       </dl>
 
-      <p className="relative border-t border-stone-200 pt-3.5 text-[13px] leading-relaxed text-stone-600 dark:border-stone-800 dark:text-stone-400">
+      <p className="relative border-t border-stone-200 pt-2 text-[13px] leading-relaxed text-stone-600 dark:border-stone-800 dark:text-stone-400">
         <span
           aria-hidden="true"
           className="absolute -top-px start-0 h-px w-8 bg-emerald-500/60"
@@ -196,7 +196,7 @@ export function ComplexityPanel({
 
       {counters ? (
         <div>
-          <h3 className="mb-2 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-500">
+          <h3 className="mb-1.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-500">
             <span aria-hidden="true" className="inline-block size-1 rounded-sm bg-emerald-500" />
             Live counters
           </h3>

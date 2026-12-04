@@ -70,12 +70,12 @@ function tokenize(line: string): Token[] {
   return tokens
 }
 
-function CodeLine({ text }: { text: string }) {
-  if (!text) return <>{'\u00a0'}</>
+function CodeLine({ tokens }: { tokens: Token[] }) {
+  if (tokens.length === 0) return <>{'\u00a0'}</>
 
   return (
     <>
-      {tokenize(text).map((token, index) =>
+      {tokens.map((token, index) =>
         token.kind === 'plain' ? (
           <span key={index}>{token.text}</span>
         ) : (
@@ -104,6 +104,7 @@ export function PseudocodePanel({
     () => (sourceCode ?? '').replace(/\r\n/g, '\n').split('\n'),
     [sourceCode],
   )
+  const tokenLines = useMemo(() => lines.map(tokenize), [lines])
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- the mode follows source that arrives from the worker
@@ -144,7 +145,7 @@ export function PseudocodePanel({
   return (
     <section
       aria-label="Pseudocode"
-      className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-stone-800 dark:bg-stone-900"
+      className="relative flex min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-stone-800 dark:bg-stone-900"
     >
       <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2 dark:border-stone-800">
         <div
@@ -187,7 +188,7 @@ export function PseudocodePanel({
         <ol
           ref={scrollRef}
           aria-label="Python source"
-          className="relative max-h-72 min-w-0 overflow-auto py-1.5 font-mono text-[11px] leading-[1.65] [scrollbar-width:thin]"
+          className="relative max-h-[min(36vh,280px)] min-w-0 overflow-auto py-1.5 font-mono text-[11px] leading-[1.65] [scrollbar-width:thin]"
         >
           {lines.map((line, index) => {
             const n = index + 1
@@ -224,7 +225,7 @@ export function PseudocodePanel({
                   {n}
                 </span>
                 <code className={`min-w-0 ${indent > 0 ? 'border-s border-stone-200 dark:border-stone-800 ps-2' : ''}`}>
-                  <CodeLine text={line} />
+                  <CodeLine tokens={tokenLines[index]} />
                 </code>
               </li>
             )
@@ -233,7 +234,7 @@ export function PseudocodePanel({
       ) : (
         <ol
           aria-label="Lecture pseudocode"
-          className="max-h-72 min-w-0 overflow-auto py-2 font-mono text-[11px] leading-[1.8] [counter-reset:pseudo]"
+          className="max-h-[min(36vh,280px)] min-w-0 overflow-auto py-2 font-mono text-[11px] leading-[1.8] [counter-reset:pseudo]"
         >
           {(pseudocode ?? []).map((line, index) => (
             <li

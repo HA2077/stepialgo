@@ -1,7 +1,7 @@
 import type { PyodideStatus } from '../core/pyRunner'
 import { usePyodideStatus } from '../core/pyRunner'
 
-export type AppView = 'visualizer' | 'race'
+export type AppView = 'home' | 'visualizer' | 'race'
 
 interface NavbarProps {
   view: AppView
@@ -11,6 +11,7 @@ interface NavbarProps {
 }
 
 const VIEWS: { id: AppView; label: string }[] = [
+  { id: 'home', label: 'Home' },
   { id: 'visualizer', label: 'Visualizer' },
   { id: 'race', label: 'Race Mode' },
 ]
@@ -95,10 +96,10 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-stone-100/90 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/90">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
+      <div className="relative mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
         <a
           href="#workspace"
-          className={`flex shrink-0 items-center gap-2.5 rounded-md ${focusRing}`}
+          className={`relative z-10 flex shrink-0 items-center gap-2.5 rounded-md ${focusRing}`}
         >
           <BrandMark />
           <span className="text-[15px] font-semibold tracking-tight text-stone-900 dark:text-stone-100">
@@ -106,7 +107,10 @@ export function Navbar({
           </span>
         </a>
 
-        <nav aria-label="View" className="mx-auto flex items-center gap-4">
+        <nav
+          aria-label="View"
+          className="absolute left-1/2 flex -translate-x-1/2 items-center gap-3 sm:gap-4"
+        >
           {VIEWS.map((item) => {
             const selected = item.id === view
             return (
@@ -135,7 +139,7 @@ export function Navbar({
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="relative z-10 ml-auto flex items-center gap-3">
           <span
             role="status"
             aria-live="polite"
