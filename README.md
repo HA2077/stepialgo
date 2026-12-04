@@ -130,8 +130,9 @@ switch statements, or per-algorithm UI registration.
 
 - Vite is configured with `base: '/stepialgo/'`.
 - `npm run build` writes the static site to `dist/`.
-- A GitHub Pages deployment workflow has not been added yet. Do not add one
-  without an explicit deployment task.
+- `.github/workflows/deploy.yml` deploys `dist/` to GitHub Pages on pushes to
+  `main` and via manual dispatch. Set Pages source to "GitHub Actions" in the
+  repository settings before the first deploy.
 
 ## License
 
