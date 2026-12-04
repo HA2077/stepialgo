@@ -141,6 +141,39 @@ describe('App shell', () => {
     ).toBe('')
   })
 
+  it('offers full input controls for esoteric algorithms', async () => {
+    render(<App />)
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Esoteric' }))
+
+    expect(runPythonAlgorithm).toHaveBeenLastCalledWith(
+      'python/esoteric/bogo_sort.py',
+      expect.any(Array),
+    )
+    expect(screen.getByLabelText('Custom input')).toBeTruthy()
+    expect(screen.getByRole('slider', { name: 'Array size' })).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Custom input'), {
+      target: { value: '10, 3, 7, 1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(runPythonAlgorithm).toHaveBeenLastCalledWith(
+      'python/esoteric/bogo_sort.py',
+      [10, 3, 7, 1],
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Worst Case' }))
+    expect(runPythonAlgorithm.mock.calls.at(-1)?.[1]).toEqual(
+      Array.from({ length: 12 }, (_, index) => 12 - index),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(
+      (screen.getByLabelText('Custom input') as HTMLInputElement).value,
+    ).toBe('')
+  })
+
   it('uses the explicit custom target and keeps preset targets generated', async () => {
     render(<App />)
     await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(1))

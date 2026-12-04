@@ -329,7 +329,9 @@ function App() {
                 </div>
               </header>
 
-              {category === 'sorting' || category === 'searching' ? (
+              {category === 'sorting' ||
+              category === 'searching' ||
+              category === 'esoteric' ? (
                 <InputControls
                   caseType={caseType}
                   size={size}
