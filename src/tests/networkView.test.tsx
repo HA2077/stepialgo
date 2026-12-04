@@ -6,9 +6,22 @@ import type { GraphInput, GraphState, Step } from '../core/types'
 import { NetworkView } from '../renderers/NetworkView'
 import { emptyNetworkGraph, networkPreset } from '../utils/networkGraph'
 
-function Harness({ initial = networkPreset('diamond') }: { initial?: GraphInput }) {
+function Harness({
+  initial = networkPreset('diamond'),
+  readOnly = false,
+}: {
+  initial?: GraphInput
+  readOnly?: boolean
+}) {
   const [graph, setGraph] = useState<GraphInput>(initial)
-  return <NetworkView graph={graph} step={undefined} onGraphChange={setGraph} />
+  return (
+    <NetworkView
+      graph={graph}
+      step={undefined}
+      readOnly={readOnly}
+      onGraphChange={setGraph}
+    />
+  )
 }
 
 function nodes() {
@@ -40,6 +53,23 @@ describe('NetworkView', () => {
     fireEvent.click(screen.getByLabelText('Clear network'))
     expect(nodes()).toHaveLength(0)
     expect(edges()).toHaveLength(0)
+  })
+
+  it('disables manual tools but keeps presets active in read-only mode', () => {
+    render(<Harness readOnly />)
+
+    expect(screen.getByLabelText('Select')).toHaveProperty('disabled', true)
+    expect(screen.getByLabelText('Connect Edge')).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(screen.getByLabelText('Cycle preset')).toHaveProperty(
+      'disabled',
+      false,
+    )
+
+    addNodeAt(100, 80)
+    expect(nodes()).toHaveLength(4)
   })
 
   it('adds nodes and auto-assigns the first two as endpoints', () => {

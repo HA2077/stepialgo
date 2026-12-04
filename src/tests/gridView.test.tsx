@@ -1,15 +1,28 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GraphState, Step } from '../core/types'
+
+const { runPythonAlgorithm } = vi.hoisted(() => ({
+  runPythonAlgorithm: vi.fn(),
+}))
+
+vi.mock('../core/pyRunner', () => ({
+  runPythonAlgorithm,
+  usePyodideStatus: () => 'ready',
+}))
+
+import App from '../App'
 import { GridView } from '../renderers/GridView'
 import type { GridConfig } from '../utils/gridToGraphAdapter'
 import { createGrid, isWall } from '../utils/gridToGraphAdapter'
 
 interface HarnessProps {
   step?: Step<GraphState>
+  readOnly?: boolean
   onGenerateMaze?: () => void
+  onGenerateScatter?: () => void
   onGenerateTerrain?: () => void
   onClear?: () => void
   onGridSizeChange?: (rows: number, cols: number) => void
@@ -17,7 +30,9 @@ interface HarnessProps {
 
 function Harness({
   step,
+  readOnly,
   onGenerateMaze,
+  onGenerateScatter,
   onGenerateTerrain,
   onClear,
   onGridSizeChange,
@@ -28,8 +43,10 @@ function Harness({
     <GridView
       grid={grid}
       step={step}
+      readOnly={readOnly}
       onGridChange={setGrid}
       onGenerateMaze={onGenerateMaze}
+      onGenerateScatter={onGenerateScatter}
       onGenerateTerrain={onGenerateTerrain}
       onClear={onClear}
       onGridSizeChange={onGridSizeChange}
@@ -179,35 +196,40 @@ describe('GridView', () => {
     expect(screen.queryByRole('button', { name: 'Wall' })).toBeNull()
   })
 
-  it('wires the preset buttons to their handlers', () => {
+  it('wires the generator buttons to their handlers', () => {
     const onGenerateMaze = vi.fn()
+    const onGenerateScatter = vi.fn()
     const onGenerateTerrain = vi.fn()
     const onClear = vi.fn()
 
     render(
       <Harness
+        readOnly
         onGenerateMaze={onGenerateMaze}
+        onGenerateScatter={onGenerateScatter}
         onGenerateTerrain={onGenerateTerrain}
         onClear={onClear}
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Maze' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Terrain' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Recursive Maze' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Random Scatter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weighted Terrain' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
 
     expect(onGenerateMaze).toHaveBeenCalledTimes(1)
+    expect(onGenerateScatter).toHaveBeenCalledTimes(1)
     expect(onGenerateTerrain).toHaveBeenCalledTimes(1)
     expect(onClear).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Wall' })).toBeNull()
   })
 
-  it('disables presets when no handlers are supplied', () => {
-    render(<Harness />)
+  it('disables generators when no handlers are supplied', () => {
+    render(<Harness readOnly />)
 
-    expect(screen.getByRole('button', { name: 'Maze' })).toHaveProperty(
-      'disabled',
-      true,
-    )
+    expect(
+      screen.getByRole('button', { name: 'Recursive Maze' }),
+    ).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Clear' })).toHaveProperty(
       'disabled',
       true,
@@ -232,5 +254,42 @@ describe('GridView', () => {
 
     expect(isWall(walled.weights[1])).toBe(true)
     expect(states()).toEqual(['open', 'wall', 'start', 'goal'])
+  })
+
+  it('runs Python only on Submit Grid after painting in Builder Mode', async () => {
+    runPythonAlgorithm.mockReset()
+    runPythonAlgorithm.mockResolvedValue({ steps: [], sourceCode: '' })
+    Element.prototype.scrollIntoView = vi.fn()
+
+    render(<App />)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Graph \/ Pathfinding Draw walls/,
+      }),
+    )
+    fireEvent.click(
+      within(screen.getByLabelText('Algorithm chooser')).getByRole('button', {
+        name: /^Breadth-First Search/,
+      }),
+    )
+    await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Builder Mode' }))
+    const before = runPythonAlgorithm.mock.calls.length
+    const cells = Array.from(document.querySelectorAll('[data-cell-index]'))
+
+    fireEvent.pointerDown(cells[0], { pointerId: 1 })
+    for (let index = 1; index < 30; index += 1) {
+      fireEvent.pointerOver(cells[index], { pointerId: 1 })
+    }
+    fireEvent.pointerUp(window)
+
+    expect(cells.slice(0, 30).every((cell) => cell.getAttribute('data-state') === 'wall')).toBe(true)
+    expect(runPythonAlgorithm).toHaveBeenCalledTimes(before)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Grid' }))
+    await waitFor(() =>
+      expect(runPythonAlgorithm).toHaveBeenCalledTimes(before + 1),
+    )
   })
 })

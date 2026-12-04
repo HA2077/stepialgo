@@ -7,8 +7,10 @@ import { beginStroke, continueStroke, isWall } from '../utils/gridToGraphAdapter
 export interface GridViewProps {
   grid: GridConfig
   step?: Step<GraphState>
+  readOnly?: boolean
   onGridChange?: (grid: GridConfig) => void
   onGenerateMaze?: () => void
+  onGenerateScatter?: () => void
   onGenerateTerrain?: () => void
   onClear?: () => void
   onGridSizeChange?: (rows: number, cols: number) => void
@@ -89,8 +91,10 @@ function cellLabel(state: CellState, row: number, col: number): string {
 export function GridView({
   grid,
   step,
+  readOnly = false,
   onGridChange,
   onGenerateMaze,
+  onGenerateScatter,
   onGenerateTerrain,
   onClear,
   onGridSizeChange,
@@ -122,7 +126,7 @@ export function GridView({
     }
   }, [])
 
-  const interactive = typeof onGridChange === 'function'
+  const interactive = typeof onGridChange === 'function' && !readOnly
 
   const cellFrom = (event: ReactPointerEvent<HTMLDivElement>): number | null => {
     const target = event.target as HTMLElement
@@ -134,7 +138,7 @@ export function GridView({
   }
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!onGridChange) return
+    if (!interactive || !onGridChange) return
 
     const index = cellFrom(event)
     if (index === null) return
@@ -148,7 +152,7 @@ export function GridView({
 
   const handlePointerOver = (event: ReactPointerEvent<HTMLDivElement>) => {
     const stroke = strokeRef.current
-    if (!stroke?.active || !onGridChange) return
+    if (!interactive || !stroke?.active || !onGridChange) return
 
     const index = cellFrom(event)
     if (index === null) return
@@ -265,22 +269,34 @@ export function GridView({
               })}
             </div>
           ) : null}
-          <button
-            type="button"
-            onClick={onGenerateMaze}
-            disabled={!onGenerateMaze}
-            className="whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-40 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
-          >
-            Maze
-          </button>
-          <button
-            type="button"
-            onClick={onGenerateTerrain}
-            disabled={!onGenerateTerrain}
-            className="whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-40 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
-          >
-            Terrain
-          </button>
+          {readOnly ? (
+            <>
+              <button
+                type="button"
+                onClick={onGenerateMaze}
+                disabled={!onGenerateMaze}
+                className="whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-40 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Recursive Maze
+              </button>
+              <button
+                type="button"
+                onClick={onGenerateScatter}
+                disabled={!onGenerateScatter}
+                className="whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-40 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Random Scatter
+              </button>
+              <button
+                type="button"
+                onClick={onGenerateTerrain}
+                disabled={!onGenerateTerrain}
+                className="whitespace-nowrap rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-40 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Weighted Terrain
+              </button>
+            </>
+          ) : null}
           <button
             type="button"
             onClick={onClear}
@@ -298,7 +314,7 @@ export function GridView({
           aria-label="Pathfinding grid"
           onPointerDown={handlePointerDown}
           onPointerOver={handlePointerOver}
-          className={`mx-auto grid h-full w-auto max-w-full min-w-0 touch-none select-none gap-[2px] rounded-md ${
+          className={`mx-auto grid h-full w-auto max-w-full min-w-0 touch-none select-none gap-[2px] rounded-md border border-stone-300 bg-stone-50 p-1 dark:border-stone-600 dark:bg-stone-950/40 ${
             interactive ? 'cursor-crosshair' : ''
           }`}
           style={{

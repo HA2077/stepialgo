@@ -151,6 +151,21 @@ export function generateMaze(grid: GridConfig, rng: Rng = Math.random): GridConf
   return { ...grid, weights }
 }
 
+export function generateRandomScatter(
+  grid: GridConfig,
+  rng: Rng = Math.random,
+): GridConfig {
+  const weights = grid.weights.map((_, index) => {
+    if (index === grid.start || index === grid.end) return 1
+    return rng() < 0.28 ? WALL : 1
+  })
+
+  const reachable = reachableFrom(grid, weights, grid.start)
+  if (!reachable.has(grid.end)) carveTo(grid, weights, grid.end, reachable)
+
+  return { ...grid, weights }
+}
+
 export function clearMaze(grid: GridConfig): GridConfig {
   return {
     ...grid,

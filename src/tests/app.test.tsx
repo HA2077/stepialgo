@@ -300,6 +300,16 @@ describe('App shell', () => {
     await waitFor(() =>
       expect(workspace().getByRole('group', { name: 'Graph mode' })).toBeTruthy(),
     )
+    const workModes = workspace().getByRole('group', {
+      name: 'Graph work mode',
+    })
+    expect(
+      within(workModes)
+        .getByRole('button', { name: 'Maze Mode' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(workspace().queryByRole('button', { name: 'Submit Grid' })).toBeNull()
+
     fireEvent.click(
       workspace().getByRole('button', { name: 'Node-Edge Network' }),
     )

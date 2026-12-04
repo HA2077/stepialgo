@@ -38,6 +38,7 @@ import { createGrid, gridToGraph, resetGrid } from './utils/gridToGraphAdapter'
 import {
   clearMaze,
   generateMaze,
+  generateRandomScatter,
   generateWeightedTerrain,
 } from './utils/mazeGen'
 
@@ -53,6 +54,7 @@ const CATEGORY_PILLS: { id: AlgorithmCategory; label: string }[] = [
 
 type Theme = 'light' | 'dark'
 type GraphMode = 'grid' | 'network'
+type GraphWorkMode = 'maze' | 'builder'
 
 let themeFadeTimer: number | undefined
 let transitionTimer: number | undefined
@@ -97,6 +99,7 @@ function App() {
   const [searchTarget, setSearchTarget] = useState<number | null>(null)
   const [grid, setGrid] = useState<GridConfig>(() => createGrid(8, 12))
   const [graphMode, setGraphMode] = useState<GraphMode>('grid')
+  const [graphWorkMode, setGraphWorkMode] = useState<GraphWorkMode>('maze')
   const [networkGraph, setNetworkGraph] = useState<GraphInput>(() =>
     networkPreset('dijkstra'),
   )
@@ -117,6 +120,7 @@ function App() {
 
   useEffect(() => {
     if (!runAlgorithm) return
+    if (runAlgorithm.category === 'graph' && graphWorkMode === 'builder') return
 
     let cancelled = false
     // oxlint-disable-next-line react/set-state-in-effect -- the run starts from the Pyodide worker, not an event
@@ -171,6 +175,7 @@ function App() {
     runToken,
     grid,
     graphMode,
+    graphWorkMode,
     networkGraph,
     boardSize,
   ])
@@ -183,11 +188,12 @@ function App() {
       isSearchState(currentStep.state) &&
       typeof searchTarget === 'number'
     : false
+  const graphBuilder = algorithm?.category === 'graph' && graphWorkMode === 'builder'
   const showGraph = currentStep
     ? algorithm?.category === 'graph' && isGraphState(currentStep.state)
     : false
-  const showGrid = showGraph && graphMode === 'grid'
-  const showNetwork = showGraph && graphMode === 'network'
+  const showGrid = graphMode === 'grid' && (showGraph || graphBuilder)
+  const showNetwork = graphMode === 'network' && (showGraph || graphBuilder)
   const showBoard = currentStep
     ? algorithm?.category === 'backtracking' && isQueensState(currentStep.state)
     : false
@@ -247,13 +253,32 @@ function App() {
     setGrid((current) => generateMaze(clearMaze(current)))
   }
 
+  function scatterGrid() {
+    setGrid((current) => generateRandomScatter(clearMaze(current)))
+  }
+
   function terrainGrid() {
     setGrid((current) => generateWeightedTerrain(current))
   }
 
+  function enterBuilder() {
+    setGraphWorkMode('builder')
+    setSteps([])
+    setSourceCode('')
+    setError(null)
+    setLoading(false)
+    player.reset()
+  }
+
+  function submitGraph() {
+    setGraphWorkMode('maze')
+    player.reset()
+  }
+
   function clearGrid() {
     setGrid((current) => clearMaze(current))
-    setRunToken((token) => token + 1)
+    setNetworkGraph(emptyNetworkGraph())
+    if (graphWorkMode === 'maze') setRunToken((token) => token + 1)
   }
 
   function scrollToSection(target: AppView) {
@@ -460,6 +485,31 @@ function App() {
                   {category === 'graph' ? (
                     <div
                       role="group"
+                      aria-label="Graph work mode"
+                      className="flex items-center gap-0.5 rounded-lg bg-stone-100 p-0.5 dark:bg-stone-800"
+                    >
+                      {(['maze', 'builder'] as GraphWorkMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={graphWorkMode === mode}
+                          onClick={() =>
+                            mode === 'builder' ? enterBuilder() : submitGraph()
+                          }
+                          className={`rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                            graphWorkMode === mode
+                              ? 'bg-white text-emerald-700 dark:bg-stone-950 dark:text-emerald-300'
+                              : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                          }`}
+                        >
+                          {mode === 'maze' ? 'Maze Mode' : 'Builder Mode'}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  {category === 'graph' ? (
+                    <div
+                      role="group"
                       aria-label="Graph mode"
                       className="flex items-center gap-0.5 rounded-lg bg-stone-100 p-0.5 dark:bg-stone-800"
                     >
@@ -489,6 +539,28 @@ function App() {
                   </span>
                 </div>
               </header>
+
+              {category === 'graph' && graphWorkMode === 'builder' ? (
+                <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-2 dark:border-stone-800">
+                  <button
+                    type="button"
+                    onClick={submitGraph}
+                    className="rounded-md bg-emerald-700 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:bg-emerald-400 dark:text-stone-950 dark:hover:bg-emerald-300"
+                  >
+                    Submit Grid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearGrid}
+                    className="rounded-md border border-stone-200 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-stone-600 transition-colors hover:border-rose-600 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-stone-700 dark:text-stone-300 dark:hover:border-rose-400 dark:hover:text-rose-400"
+                  >
+                    Clear Grid
+                  </button>
+                  <span className="ms-auto font-mono text-[10px] uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                    Python runs on submit
+                  </span>
+                </div>
+              ) : null}
 
               {category === 'sorting' ||
               category === 'searching' ||
@@ -591,7 +663,7 @@ function App() {
                       yet.
                     </p>
                   </div>
-                ) : currentStep ? (
+                ) : currentStep || graphBuilder ? (
                   <div
                     key={`${algorithmId}-trace`}
                     className={`flex h-full min-h-0 w-full flex-col motion-safe:animate-trace-in ${
@@ -619,8 +691,10 @@ function App() {
                         <GridView
                           grid={grid}
                           step={currentStep as Step<GraphState>}
+                          readOnly={graphWorkMode === 'maze'}
                           onGridChange={changeGrid}
                           onGenerateMaze={mazeGrid}
+                          onGenerateScatter={scatterGrid}
                           onGenerateTerrain={terrainGrid}
                           onClear={clearGrid}
                           onGridSizeChange={changeGridSize}
@@ -632,6 +706,7 @@ function App() {
                         <NetworkView
                           graph={networkGraph}
                           step={currentStep as Step<GraphState>}
+                          readOnly={graphWorkMode === 'maze'}
                           onGraphChange={setNetworkGraph}
                         />
                       </div>
@@ -645,23 +720,27 @@ function App() {
                       </div>
                     ) : null}
 
-                    <div className="mt-3 flex shrink-0 items-end justify-between border-b border-stone-200 pb-2 dark:border-stone-800">
-                      <div className="flex items-end gap-3">
-                        <span className="font-mono text-3xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">
-                          {pad(player.currentIndex + 1)}
-                        </span>
-                        <span className="pb-0.5 font-mono text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
-                          / {pad(steps.length)}
-                        </span>
-                      </div>
-                      <span className="pb-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
-                        Step readout
-                      </span>
-                    </div>
+                    {currentStep ? (
+                      <>
+                        <div className="mt-3 flex shrink-0 items-end justify-between border-b border-stone-200 pb-2 dark:border-stone-800">
+                          <div className="flex items-end gap-3">
+                            <span className="font-mono text-3xl font-medium leading-none tracking-tight text-stone-900 tabular-nums dark:text-stone-50">
+                              {pad(player.currentIndex + 1)}
+                            </span>
+                            <span className="pb-0.5 font-mono text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
+                              / {pad(steps.length)}
+                            </span>
+                          </div>
+                          <span className="pb-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+                            Step readout
+                          </span>
+                        </div>
 
-                    <p className="mt-2 shrink-0 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-                      {currentStep.note || 'Ready.'}
-                    </p>
+                        <p className="mt-2 shrink-0 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                          {currentStep.note || 'Ready.'}
+                        </p>
+                      </>
+                    ) : null}
                   </div>
                 ) : (
                   <div
