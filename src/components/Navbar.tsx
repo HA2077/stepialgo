@@ -1,7 +1,7 @@
 import type { PyodideStatus } from '../core/pyRunner'
 import { usePyodideStatus } from '../core/pyRunner'
 
-export type AppView = 'visualizer' | 'race'
+export type AppView = 'home' | 'visualizer' | 'race'
 
 interface NavbarProps {
   view: AppView
@@ -11,6 +11,7 @@ interface NavbarProps {
 }
 
 const VIEWS: { id: AppView; label: string }[] = [
+  { id: 'home', label: 'Home' },
   { id: 'visualizer', label: 'Visualizer' },
   { id: 'race', label: 'Race Mode' },
 ]
