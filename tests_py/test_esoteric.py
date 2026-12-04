@@ -18,10 +18,18 @@ BOGO, BOGO_PATH = load_module('bogo_sort', 'public/python/esoteric/bogo_sort.py'
 STALIN, STALIN_PATH = load_module(
     'stalin_sort', 'public/python/esoteric/stalin_sort.py'
 )
+COMMUNISM, COMMUNISM_PATH = load_module(
+    'communism_sort', 'public/python/esoteric/communism_sort.py'
+)
+CAPITALISM, CAPITALISM_PATH = load_module(
+    'capitalism_sort', 'public/python/esoteric/capitalism_sort.py'
+)
 
 MODULES = [
     pytest.param(BOGO, BOGO_PATH, id='bogo'),
     pytest.param(STALIN, STALIN_PATH, id='stalin'),
+    pytest.param(COMMUNISM, COMMUNISM_PATH, id='communism'),
+    pytest.param(CAPITALISM, CAPITALISM_PATH, id='capitalism'),
 ]
 
 CASES = [
@@ -58,6 +66,18 @@ TOKENS = {
         'if value >= current_max:',
         'data[index] = 0',
         'survivors remain',
+    ],
+    'communism_sort.py': [
+        'Initial array',
+        'The mean is',
+        'equaliz',
+        'All bars are equal',
+    ],
+    'capitalism_sort.py': [
+        'Initial array',
+        'Round {',
+        'Tax {',
+        'concentrated',
     ],
 }
 
@@ -177,3 +197,94 @@ def test_stalin_purges_below_running_max():
     assert steps[-1]['state']['array'] == [3, 0, 0, 4, 0, 5]
     assert steps[-1]['highlights']['sorted'] == [0, 3, 5]
     assert any('Purge' in step['note'] for step in purged)
+
+
+@pytest.mark.parametrize(
+    'arr',
+    [[], [7], [1, 2, 3, 4], [4, 3, 2, 1], [9, 1, 9, 1], [10, 0, 5, 3, 2]],
+)
+def test_communism_equalizes_every_bar_to_floor_mean(arr):
+    original = arr.copy()
+
+    steps = COMMUNISM.run(arr)
+
+    assert arr == original
+    assert steps[-1]['highlights']['sorted'] == list(range(len(original)))
+    if original:
+        mean = sum(original) // len(original)
+        assert steps[-1]['state']['array'] == [mean] * len(original)
+        assert len(steps) == len(original) + 3
+        assert steps[1]['note'].startswith('The mean is')
+    else:
+        assert steps[-1]['state']['array'] == []
+
+
+def test_communism_moves_one_bar_per_step():
+    steps = COMMUNISM.run([9, 1, 5])
+
+    moving = [step for step in steps if 'active' in step['highlights']]
+    assert len(moving) == 3
+    assert all(len(step['highlights']['active']) == 1 for step in moving)
+    assert steps[-1]['counters']['writes'] == 2
+
+
+@pytest.mark.parametrize(
+    'arr',
+    [
+        [],
+        [5],
+        [2, 1],
+        [1, 2, 3, 4, 5],
+        [10, 10, 10, 10, 10],
+        [20, 1, 1, 1, 1],
+        [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+    ],
+)
+def test_capitalism_terminates_and_conserves_wealth(arr):
+    original = arr.copy()
+
+    steps = CAPITALISM.run(arr)
+
+    assert arr == original
+    assert len(steps) <= CAPITALISM.MAX_ROUNDS * (len(arr) + 2) + 2
+    final = steps[-1]['state']['array']
+    assert sum(final) == sum(original)
+    assert all(value >= 0 for value in final)
+    if original:
+        assert max(final) >= max(original)
+        assert 'sorted' in steps[-1]['highlights']
+
+
+def test_capitalism_taxes_bottom_and_enriches_top():
+    steps = CAPITALISM.run([10, 5, 2, 1])
+
+    taxes = [step for step in steps if 'Tax ' in step['note']]
+    assert len(taxes) == 1
+    assert 'swap' in taxes[0]['highlights']
+    assert 'active' in taxes[0]['highlights']
+    assert steps[-1]['state']['array'] == [11, 4, 2, 1]
+    assert steps[-1]['highlights']['sorted'] == [0]
+    assert 'concentrated' in steps[-1]['note']
+
+
+def test_capitalism_splits_remainder_evenly():
+    steps = CAPITALISM.run([25, 24, 15, 1, 1, 1, 1])
+
+    first_tax = next(step for step in steps if 'Tax ' in step['note'])
+    values = first_tax['state']['array']
+    assert values[:3] == [26, 26, 12]
+    assert sum(values) == 68
+
+
+@pytest.mark.parametrize(
+    'arr',
+    [list(range(10, 0, -1)), [12] * 12],
+)
+def test_capitalism_transfers_wealth_on_typical_inputs(arr):
+    steps = CAPITALISM.run(arr)
+
+    taxes = [step for step in steps if 'Tax ' in step['note']]
+    assert taxes
+    assert len(steps) > 4
+    assert sum(steps[-1]['state']['array']) == sum(arr)
+    assert max(steps[-1]['state']['array']) > max(arr)
