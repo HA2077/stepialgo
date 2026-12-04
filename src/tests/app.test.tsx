@@ -65,18 +65,44 @@ describe('App shell', () => {
     cleanup()
   })
 
-  it('opens on a centered home screen with a slogan and five cards', async () => {
+  it('opens on a centered home screen with a slogan and six cards', async () => {
     render(<App />)
     await waitFor(() => expect(runPythonAlgorithm).toHaveBeenCalledTimes(2))
 
     const home = within(screen.getByLabelText('Categories'))
     expect(screen.getByText('Algorithms here go step by step.')).toBeTruthy()
-    expect(home.getAllByRole('button')).toHaveLength(5)
+    expect(home.getAllByRole('button')).toHaveLength(6)
     expect(home.getByRole('button', { name: SORTING }).textContent).toContain(
       '06',
     )
+    expect(
+      home.getByRole('button', { name: /Esoteric Delightfully/ }).textContent,
+    ).toContain('04')
     expect(chooser().getByText(/Pick a category above/)).toBeTruthy()
     expect(screen.getByLabelText('Race workspace')).toBeTruthy()
+  })
+
+  it('brightens the decorative dot layer on card hover and focus', () => {
+    render(<App />)
+
+    const dots = screen
+      .getByLabelText('Categories')
+      .querySelector('[data-hovered]') as HTMLElement
+    expect(dots.getAttribute('aria-hidden')).toBe('true')
+    expect(dots.getAttribute('data-hovered')).toBe('none')
+
+    const card = within(screen.getByLabelText('Categories')).getByRole(
+      'button',
+      { name: SORTING },
+    )
+    fireEvent.mouseEnter(card)
+    expect(dots.getAttribute('data-hovered')).toBe('sorting')
+
+    fireEvent.mouseLeave(card)
+    expect(dots.getAttribute('data-hovered')).toBe('none')
+
+    fireEvent.focus(card)
+    expect(dots.getAttribute('data-hovered')).toBe('sorting')
   })
 
   it('opens the chosen algorithm in a full-screen workspace with a spinner', async () => {

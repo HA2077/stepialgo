@@ -324,7 +324,7 @@ function App() {
           id="visualizer"
           aria-label="Algorithm chooser"
           hidden={Boolean(activeAlgorithmId)}
-          className="scroll-mt-14 py-4"
+          className="scroll-mt-14 pt-6 pb-4"
         >
           <div
             role="group"
@@ -707,7 +707,7 @@ function App() {
           id="race"
           aria-label="Race workspace"
           hidden={Boolean(activeAlgorithmId)}
-          className="scroll-mt-14 py-4"
+          className="scroll-mt-14 pt-6 pb-4"
         >
           <RacePage />
         </section>
