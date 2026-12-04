@@ -53,8 +53,8 @@ export function CellsView({ step, target }: CellsViewProps) {
   const marked = markedRoles(step)
 
   return (
-    <div className="w-full">
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex h-full min-h-0 w-full flex-col justify-center">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
           Target
         </span>

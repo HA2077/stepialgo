@@ -339,7 +339,7 @@ export function RacePage() {
                 </span>
               </div>
 
-              <div className="trace-grid flex flex-1 items-center justify-center p-5">
+              <div className="trace-grid flex min-h-0 flex-1 items-stretch justify-center overflow-hidden p-4 sm:p-5">
                 {slot.loading ? (
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
                     Running Python
@@ -349,7 +349,9 @@ export function RacePage() {
                     {slot.error}
                   </p>
                 ) : step ? (
-                  <div className="w-full">{renderVisualizer(step)}</div>
+                  <div className="h-full min-h-0 w-full">
+                    {renderVisualizer(step)}
+                  </div>
                 ) : (
                   <p className="text-sm text-stone-500 dark:text-stone-400">
                     No trace yet.

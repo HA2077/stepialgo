@@ -146,7 +146,7 @@ describe('App shell', () => {
     await waitFor(() => expect(workspace().getByText('first')).toBeTruthy())
 
     fireEvent.click(
-      screen.getByRole('button', { name: '← Back to Algorithm Pills' }),
+      screen.getByRole('button', { name: '← Back' }),
     )
     runPythonAlgorithm.mockResolvedValueOnce({
       steps: makeSteps(['second']),
@@ -323,7 +323,9 @@ describe('App shell', () => {
       ),
     )
     expect(workspace().getByRole('group', { name: 'Board size' })).toBeTruthy()
-    expect(chooser().queryByRole('group', { name: 'Algorithms' })).toBeNull()
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'Algorithms' })).toBeNull(),
+    )
   })
 
   it('offers esoteric algorithms from the chooser category pill', async () => {
@@ -350,11 +352,30 @@ describe('App shell', () => {
     openAlgorithm(SORTING, /Bubble Sort/)
 
     fireEvent.click(
-      screen.getByRole('button', { name: '← Back to Algorithm Pills' }),
+      screen.getByRole('button', { name: '← Back' }),
     )
 
-    expect(screen.queryByLabelText('Visualizer workspace')).toBeNull()
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Visualizer workspace')).toBeNull(),
+    )
     expect(chooser().getByRole('button', { name: /Bubble Sort/ })).toBeTruthy()
+  })
+
+  it('lays out the workspace as a fixed-height two-column grid', async () => {
+    render(<App />)
+    openAlgorithm(SORTING, /Bubble Sort/)
+
+    const shell = screen.getByLabelText('Visualizer workspace')
+    expect(shell.className).toContain('lg:h-[calc(100vh-3.5rem)]')
+    expect(shell.className).toContain('lg:overflow-hidden')
+    expect(shell.innerHTML).toContain('lg:grid-cols-[1fr_380px]')
+    expect(shell.innerHTML).toContain('min-h-0 flex-1')
+    expect(workspace().queryByText(/python\/sorting\/bubble_sort\.py/)).toBeNull()
+    expect(shell.querySelector('.grid-cols-3')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Categories')).toBeNull()
+      expect(screen.queryByLabelText('Race workspace')).toBeNull()
+    })
   })
 
   it('keeps race mode and navbar navigation intact', async () => {

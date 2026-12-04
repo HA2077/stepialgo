@@ -124,7 +124,7 @@ export function PlaybackBar({
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -214,7 +214,7 @@ export function PlaybackBar({
         </button>
       </div>
 
-      <div className="hidden items-center gap-4 border-t border-stone-200 pt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-stone-500 dark:border-stone-800 dark:text-stone-400 md:flex">
+      <div className="hidden items-center gap-4 border-t border-stone-200 pt-1 font-mono text-[10px] uppercase tracking-[0.12em] text-stone-500 dark:border-stone-800 dark:text-stone-400 md:flex">
         <span className="flex items-center gap-1.5">
           <Key>Space</Key> play / pause
         </span>

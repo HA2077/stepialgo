@@ -56,6 +56,14 @@ describe('GridView', () => {
     expect(screen.getByLabelText('Goal, row 4, column 4')).toBeDefined()
   })
 
+  it('keeps the grid ratio fixed to its rows and columns', () => {
+    render(<Harness />)
+
+    const grid = screen.getByLabelText('Pathfinding grid')
+    expect(grid.style.aspectRatio).toBe('4 / 4')
+    expect(grid.className).toContain('w-auto')
+  })
+
   it('paints a wall when the wall tool is active', () => {
     render(<Harness />)
 

@@ -158,9 +158,9 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
   }
 
   return (
-    <div className="w-full">
+    <div className="flex h-full min-h-0 w-full flex-col">
       {interactive ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2">
           <div role="group" aria-label="Network tool" className="flex flex-wrap gap-1">
           {TOOLS.map((item) => (
             <button
@@ -226,7 +226,7 @@ export function NetworkView({ graph, step, onGraphChange }: NetworkViewProps) {
       <svg
         aria-label="Node-edge graph canvas"
         viewBox={`0 0 ${NETWORK_WIDTH} ${NETWORK_HEIGHT}`}
-        className="h-[420px] w-full rounded-md border border-stone-200 bg-stone-50 dark:border-stone-700 dark:bg-stone-950/40"
+        className="min-h-0 w-full flex-1 rounded-md border border-stone-200 bg-stone-50 dark:border-stone-700 dark:bg-stone-950/40"
         onPointerMove={handlePointerMove}
       >
         <rect
